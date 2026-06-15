@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>APEX — Onboarding</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@300;400;500;600&family=Fira+Code:wght@400;500&display=swap');
+
+:root {
+  --ink:      #07090D;
+  --deep:     #0A0F16;
+  --surface:  #0F161F;
+  --card:     #141C27;
+  --rim:      #1A2435;
+  --rim2:     #223040;
+  --electric: #00CCFF;
+  --pulse:    #B4FF00;
+  --ember:    #FF5C00;
+  --frost:    #4DAAFF;
+  --candy:    #FF3CAC;
+  --gold:     #FFC107;
+  --body:     #8BA0B8;
+  --soft:     #3A5068;
+  --head:     #E8F4FF;
+}
+
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{height:100%;overflow:hidden;}
+
+body{
+  background:var(--ink);
+  color:var(--body);
+  font-family:'Archivo',sans-serif;
+  display:flex;flex-direction:column;
+  min-height:100vh;
+}
+
+/* Atmospheric BG — shifts per step via JS class */
+.bg-layer{
+  position:fixed;inset:0;pointer-events:none;z-index:0;
+  transition:opacity .8s ease;
+}
+.bg-0{ background:radial-gradient(ellipse 80% 60% at 50% 0%,rgba(0,204,255,.1) 0%,transparent 60%),radial-gradient(ellipse 60% 50% at 0% 100%,rgba(180,255,0,.05) 0%,transparent 55%); }
+.bg-1{ background:radial-gradient(ellipse 70% 60% at 80% 10%,rgba(255,92,0,.08) 0%,transparent 55%),radial-gradient(ellipse 50% 40% at 20% 90%,rgba(0,204,255,.05) 0%,transparent 50%); }
+.bg-2{ background:radial-gradient(ellipse 70% 60% at 20% 10%,rgba(180,255,0,.07) 0%,transparent 55%),radial-gradient(ellipse 50% 40% at 80% 90%,rgba(0,204,255,.04) 0%,transparent 50%); }
+.bg-3{ background:radial-gradient(ellipse 70% 60% at 50% 20%,rgba(255,60,172,.07) 0%,transparent 55%),radial-gradient(ellipse 50% 40% at 50% 90%,rgba(0,204,255,.04) 0%,transparent 50%); }
+.bg-4{ background:radial-gradient(ellipse 80% 60% at 50% 0%,rgba(255,193,7,.06) 0%,transparent 55%),radial-gradient(ellipse 50% 50% at 50% 100%,rgba(180,255,0,.05) 0%,transparent 50%); }
+.bg-5{ background:radial-gradient(ellipse 100% 80% at 50% 50%,rgba(0,204,255,.12) 0%,rgba(180,255,0,.06) 40%,transparent 70%); }
+
+body::after{
+  content:'';position:fixed;inset:0;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.022) 2px,rgba(0,0,0,.022) 4px);
+  pointer-events:none;z-index:1;
+}
+
+/* STRIPE */
+.stripe{position:fixed;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--electric),var(--pulse),var(--ember),var(--candy));z-index:300;}
+
+/* LOGO BAR */
+.logobar{
+  position:fixed;top:3px;left:0;right:0;
+  height:52px;background:rgba(7,9,13,.9);
+  border-bottom:1px solid var(--rim);
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 32px;z-index:200;backdrop-filter:blur(16px);
+}
+.logo{font-family:'Archivo Black',sans-serif;font-size:20px;color:var(--head);letter-spacing:-1px;}
+.logo em{color:var(--electric);font-style:normal;}
+.logo-badge{
+  font-family:'Fira Code',monospace;font-size:9px;letter-spacing:2px;
+  padding:3px 10px;background:rgba(180,255,0,.07);border:1px solid rgba(180,255,0,.2);border-radius:3px;color:var(--pulse);
+}
+.step-count{font-family:'Fira Code',monospace;font-size:10px;color:var(--soft);letter-spacing:2px;}
+.step-count em{color:var(--electric);font-style:normal;}
+
+/* PROGRESS TRACK */
+.progress-track{
+  position:fixed;top:55px;left:0;right:0;z-index:150;
+  background:rgba(7,9,13,.85);
+  padding:14px 32px 12px;
+  border-bottom:1px solid var(--rim);
+  backdrop-filter:blur(10px);
+}
+.track-steps{display:flex;align-items:center;gap:0;}
+.track-step{
+  display:flex;flex-direction:column;align-items:center;gap:6px;
+  flex:1;position:relative;cursor:pointer;
+}
+.track-step::before{
+  content:'';position:absolute;top:15px;left:calc(50% + 14px);right:calc(-50% + 14px);
+  height:1px;background:var(--rim2);z-index:0;transition:background .4s;
+}
+.track-step:last-child::before{display:none;}
+.track-step.done::before{background:rgba(0,204,255,.3);}
+.track-step.active::before{background:rgba(0,204,255,.15);}
+
+.track-dot{
+  width:28px;height:28px;border-radius:50%;
+  border:1px solid var(--rim2);background:var(--surface);
+  display:flex;align-items:center;justify-content:center;
+  font-size:11px;z-index:1;transition:all .3s;
+  font-family:'Fira Code',monospace;color:var(--soft);
+}
+.track-step.done .track-dot{background:rgba(0,204,255,.15);border-color:rgba(0,204,255,.4);color:var(--electric);}
+.track-step.active .track-dot{background:var(--electric);border-color:var(--electric);color:var(--ink);font-weight:700;box-shadow:0 0 16px rgba(0,204,255,.5);}
+.track-label{font-family:'Fira Code',monospace;font-size:8px;letter-spacing:1.5px;text-transform:uppercase;color:var(--soft);transition:color .3s;}
+.track-step.active .track-label{color:var(--electric);}
+.track-step.done .track-label{color:rgba(0,204,255,.5);}
+
+/* MAIN CONTENT */
+.onboarding-wrap{
+  flex:1;display:flex;align-items:center;justify-content:center;
+  padding:140px 24px 100px;
+  position:relative;z-index:10;
+  overflow-y:auto;
+}
+
+/* STEPS container */
+.steps-container{position:relative;width:100%;max-width:700px;}
+.step-panel{
+  display:none;
+  flex-direction:column;align-items:center;
+  animation:stepIn .4s cubic-bezier(.22,1,.36,1) both;
+}
+.step-panel.active{display:flex;}
+@keyframes stepIn{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+@keyframes stepOut{from{opacity:1;transform:translateY(0)}to{opacity:0;transform:translateY(-14px)}}
+
+/* Step eyebrow */
+.step-eyebrow{
+  font-family:'Fira Code',monospace;font-size:10px;letter-spacing:3px;
+  text-transform:uppercase;color:var(--soft);
+  margin-bottom:14px;
+  display:flex;align-items:center;gap:10px;
+}
+.step-eyebrow .ey-accent{color:var(--electric);}
+.step-eyebrow::before{content:'//';color:var(--rim2);}
+
+/* Step headline */
+.step-h{
+  font-family:'Archivo Black',sans-serif;
+  font-size:clamp(36px,6vw,60px);
+  color:var(--head);letter-spacing:-2px;line-height:.95;
+  text-align:center;margin-bottom:10px;
+}
+.step-h .accent{color:var(--electric);}
+.step-h .accent-pulse{color:var(--pulse);}
+.step-h .accent-ember{color:var(--ember);}
+.step-h .accent-candy{color:var(--candy);}
+.step-h .accent-gold{color:var(--gold);}
+
+.step-sub{
+  font-size:15px;color:var(--body);text-align:center;
+  max-width:520px;line-height:1.65;margin-bottom:40px;
+}
+
+/* ── INPUT FIELD ── */
+.field-wrap{width:100%;max-width:480px;margin-bottom:16px;}
+.field-label{
+  font-family:'Fira Code',monospace;font-size:9px;letter-spacing:2.5px;text-transform:uppercase;
+  color:var(--soft);margin-bottom:8px;display:flex;align-items:center;gap:8px;
+}
+.field-label::before{content:'//';color:var(--rim2);}
+.field-row{display:flex;gap:10px;align-items:center;}
+.field-input{
+  flex:1;background:var(--surface);border:1px solid var(--rim2);
+  border-radius:6px;padding:14px 18px;
+  font-family:'Archivo Black',sans-serif;font-size:22px;color:var(--head);
+  letter-spacing:-1px;transition:all .2s;outline:none;
+}
+.field-input:focus{border-color:rgba(0,204,255,.45);box-shadow:0 0 0 3px rgba(0,204,255,.06);}
+.field-input::placeholder{color:var(--soft);font-size:18px;letter-spacing:0;font-weight:400;font-family:'Archivo',sans-serif;}
+.field-unit{
+  font-family:'Fira Code',monospace;font-size:13px;color:var(--soft);
+  padding:14px 16px;background:rgba(255,255,255,.03);
+  border:1px solid var(--rim);border-radius:6px;white-space:nowrap;
+}
+.field-note{font-family:'Fira Code',monospace;font-size:9px;color:var(--soft);margin-top:7px;letter-spacing:1px;}
+
+/* ── OPTION CARDS (goal, activity) ── */
+.options-grid{
+  display:grid;gap:10px;
+  width:100%;max-width:580px;
+}
+.options-grid.cols-2{grid-template-columns:1fr 1fr;}
+.options-grid.cols-3{grid-template-columns:1fr 1fr 1fr;}
+
+.opt-card{
+  background:var(--card);border:1px solid var(--rim);border-radius:10px;
+  padding:20px 18px;cursor:pointer;transition:all .2s;position:relative;overflow:hidden;
+}
+.opt-card::before{
+  content:'';position:absolute;inset:0;opacity:0;
+  transition:opacity .2s;
+}
+.opt-card:hover{border-color:var(--rim2);transform:translateY(-2px);}
+.opt-card:hover::before{opacity:1;}
+.opt-card.selected{transform:translateY(-2px);}
+
+/* Goal-specific accents */
+.opt-card.g-cut{--c:var(--electric);}
+.opt-card.g-gain{--c:var(--pulse);}
+.opt-card.g-recomp{--c:var(--ember);}
+.opt-card.g-perf{--c:var(--candy);}
+.opt-card.g-health{--c:var(--frost);}
+.opt-card.g-run{--c:var(--gold);}
+
+.opt-card.selected{border-color:var(--c)!important;background:color-mix(in srgb,var(--c) 8%,var(--card));}
+.opt-card.selected .opt-check{background:var(--c);border-color:var(--c);color:var(--ink);}
+
+.opt-check{
+  position:absolute;top:10px;right:10px;
+  width:18px;height:18px;border-radius:50%;
+  border:1px solid var(--rim2);background:transparent;
+  display:flex;align-items:center;justify-content:center;
+  font-size:9px;transition:all .2s;
+}
+.opt-icon{font-size:28px;margin-bottom:10px;display:block;}
+.opt-title{font-family:'Archivo Black',sans-serif;font-size:15px;color:var(--head);letter-spacing:-.5px;margin-bottom:4px;}
+.opt-desc{font-size:12px;color:var(--soft);line-height:1.5;}
+.opt-tag{
+  display:inline-block;margin-top:8px;
+  font-family:'Fira Code',monospace;font-size:8px;letter-spacing:1px;
+  padding:2px 7px;border-radius:2px;
+  background:color-mix(in srgb,var(--c) 12%,transparent);
+  border:1px solid color-mix(in srgb,var(--c) 25%,transparent);
+  color:var(--c);text-transform:uppercase;
+}
+
+/* Activity level options (horizontal) */
+.act-grid{display:flex;flex-direction:column;gap:8px;width:100%;max-width:520px;}
+.act-card{
+  background:var(--card);border:1px solid var(--rim);border-radius:8px;
+  padding:14px 18px;cursor:pointer;transition:all .2s;
+  display:flex;align-items:center;gap:14px;
+  position:relative;
+}
+.act-card:hover{border-color:var(--rim2);transform:translateX(4px);}
+.act-card.selected{border-color:rgba(0,204,255,.4);background:rgba(0,204,255,.06);transform:translateX(4px);}
+.act-card.selected .act-check{background:var(--electric);border-color:var(--electric);color:var(--ink);}
+.act-icon{font-size:22px;flex-shrink:0;width:32px;text-align:center;}
+.act-info{flex:1;}
+.act-title{font-size:14px;font-weight:700;color:var(--head);margin-bottom:2px;}
+.act-desc{font-size:12px;color:var(--soft);}
+.act-mult{
+  font-family:'Fira Code',monospace;font-size:10px;color:var(--electric);
+  padding:3px 8px;background:rgba(0,204,255,.08);border:1px solid rgba(0,204,255,.15);border-radius:2px;flex-shrink:0;
+}
+.act-check{
+  width:18px;height:18px;border-radius:50%;
+  border:1px solid var(--rim2);background:transparent;
+  display:flex;align-items:center;justify-content:center;font-size:9px;
+  transition:all .2s;flex-shrink:0;
+}
+
+/* ── METRICS STEP (peso/altura/idade) ── */
+.metrics-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;width:100%;max-width:520px;}
+.metric-card{background:var(--card);border:1px solid var(--rim);border-radius:8px;padding:14px 16px;text-align:center;}
+.metric-card .field-label{justify-content:center;margin-bottom:10px;}
+.metric-card .field-input{text-align:center;font-size:28px;padding:12px 10px;border-radius:4px;}
+.metric-card .field-unit{border:none;background:transparent;padding:4px;font-size:11px;margin-top:4px;}
+
+/* Calculated preview */
+.calc-preview{
+  width:100%;max-width:520px;
+  background:linear-gradient(135deg,rgba(0,204,255,.05),rgba(180,255,0,.03));
+  border:1px solid rgba(0,204,255,.15);border-radius:8px;
+  padding:14px 18px;margin-top:4px;
+  display:flex;gap:0;
+}
+.calc-cell{
+  flex:1;text-align:center;padding:4px 8px;
+  border-right:1px solid var(--rim);
+}
+.calc-cell:last-child{border-right:none;}
+.calc-val{font-family:'Archivo Black',sans-serif;font-size:16px;color:var(--electric);line-height:1;}
+.calc-lbl{font-family:'Fira Code',monospace;font-size:8px;color:var(--soft);letter-spacing:1px;text-transform:uppercase;margin-top:2px;}
+
+/* ── REVEAL STEP (character creation) ── */
+.reveal-card{
+  width:100%;max-width:540px;
+  background:var(--card);border:1px solid rgba(0,204,255,.25);
+  border-radius:14px;overflow:hidden;position:relative;
+}
+.reveal-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--electric),var(--pulse));}
+.reveal-head{
+  padding:22px 24px 18px;
+  background:linear-gradient(135deg,rgba(0,204,255,.07),rgba(180,255,0,.04));
+  border-bottom:1px solid var(--rim);
+  text-align:center;
+}
+.reveal-avatar{
+  width:72px;height:72px;border-radius:50%;
+  background:linear-gradient(135deg,rgba(0,204,255,.3),rgba(180,255,0,.2));
+  border:2px solid rgba(0,204,255,.3);
+  display:flex;align-items:center;justify-content:center;
+  font-family:'Archivo Black',sans-serif;font-size:28px;color:var(--head);
+  margin:0 auto 12px;position:relative;
+  box-shadow:0 0 30px rgba(0,204,255,.2);
+}
+.reveal-avatar::after{
+  content:'';position:absolute;inset:-4px;border-radius:50%;
+  border:1px solid rgba(0,204,255,.15);animation:spin 6s linear infinite;
+}
+@keyframes spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+.reveal-name{font-family:'Archivo Black',sans-serif;font-size:22px;color:var(--head);letter-spacing:-1px;margin-bottom:4px;}
+.reveal-class{font-family:'Fira Code',monospace;font-size:10px;letter-spacing:2px;color:var(--electric);text-transform:uppercase;}
+
+.reveal-body{padding:20px 24px;}
+.reveal-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;}
+.reveal-stat{
+  background:var(--surface);border:1px solid var(--rim);border-radius:6px;padding:10px 12px;
+}
+.rev-val{font-family:'Archivo Black',sans-serif;font-size:18px;color:var(--head);line-height:1;letter-spacing:-1px;}
+.rev-val.electric{color:var(--electric);}
+.rev-val.pulse{color:var(--pulse);}
+.rev-val.ember{color:var(--ember);}
+.rev-lbl{font-family:'Fira Code',monospace;font-size:8px;color:var(--soft);letter-spacing:1px;text-transform:uppercase;margin-top:3px;}
+
+/* Attribute bars on reveal */
+.attr-reveal{display:flex;flex-direction:column;gap:7px;margin-top:12px;}
+.ar-row{display:flex;align-items:center;gap:10px;}
+.ar-label{font-family:'Fira Code',monospace;font-size:9px;letter-spacing:1px;text-transform:uppercase;color:var(--soft);width:80px;flex-shrink:0;}
+.ar-bar{flex:1;height:5px;background:rgba(255,255,255,.05);border-radius:1px;overflow:hidden;}
+.ar-fill{height:100%;border-radius:1px;animation:fillUp .8s cubic-bezier(.22,1,.36,1) both;}
+@keyframes fillUp{from{width:0}to{width:var(--w)}}
+.ar-score{font-family:'Fira Code',monospace;font-size:9px;color:var(--soft);width:24px;text-align:right;flex-shrink:0;}
+
+/* XP badge */
+.xp-starting{
+  margin-top:14px;
+  background:rgba(180,255,0,.06);border:1px solid rgba(180,255,0,.2);border-radius:6px;
+  padding:12px 16px;display:flex;align-items:center;justify-content:space-between;
+}
+.xp-s-label{font-family:'Fira Code',monospace;font-size:9px;letter-spacing:1.5px;color:var(--soft);text-transform:uppercase;}
+.xp-s-val{font-family:'Archivo Black',sans-serif;font-size:20px;color:var(--pulse);letter-spacing:-1px;}
+
+/* ── WELCOME SPLASH (step 0) ── */
+.splash-logo{
+  font-family:'Archivo Black',sans-serif;
+  font-size:clamp(72px,15vw,140px);
+  letter-spacing:-6px;line-height:.9;
+  text-align:center;margin-bottom:20px;
+  color:var(--head);
+}
+.splash-logo em{color:var(--electric);font-style:normal;}
+.splash-sub{
+  font-size:16px;color:var(--body);text-align:center;max-width:480px;line-height:1.65;
+  margin-bottom:36px;
+}
+.splash-features{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-bottom:44px;}
+.feat-pill{
+  display:flex;align-items:center;gap:7px;
+  padding:7px 14px;
+  background:rgba(255,255,255,.03);border:1px solid var(--rim);border-radius:20px;
+  font-size:12px;font-weight:600;color:var(--body);
+}
+.feat-pill .dot{width:6px;height:6px;border-radius:50%;}
+
+/* ── CTA BUTTON ── */
+.cta-row{display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:8px;}
+.btn-next{
+  display:flex;align-items:center;gap:10px;
+  padding:16px 40px;
+  background:var(--electric);
+  border:none;border-radius:6px;
+  font-family:'Archivo Black',sans-serif;font-size:14px;letter-spacing:-.5px;
+  color:var(--ink);cursor:pointer;transition:all .2s;
+  position:relative;overflow:hidden;
+}
+.btn-next::before{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(135deg,rgba(255,255,255,.15),transparent);
+  opacity:0;transition:opacity .2s;
+}
+.btn-next:hover{transform:translateY(-2px);box-shadow:0 8px 30px rgba(0,204,255,.4);}
+.btn-next:hover::before{opacity:1;}
+.btn-next.pulse-accent{background:var(--pulse);color:var(--ink);}
+.btn-next.pulse-accent:hover{box-shadow:0 8px 30px rgba(180,255,0,.4);}
+.btn-next.ember-accent{background:var(--ember);}
+.btn-next.ember-accent:hover{box-shadow:0 8px 30px rgba(255,92,0,.4);}
+.btn-next .arrow{font-size:18px;}
+.btn-skip{font-family:'Fira Code',monospace;font-size:10px;color:var(--soft);letter-spacing:1px;cursor:pointer;transition:color .2s;}
+.btn-skip:hover{color:var(--body);}
+
+/* BACK */
+.btn-back{
+  position:fixed;bottom:32px;left:32px;z-index:200;
+  font-family:'Fira Code',monospace;font-size:10px;letter-spacing:1.5px;
+  color:var(--soft);cursor:pointer;transition:color .2s;
+  display:flex;align-items:center;gap:6px;
+}
+.btn-back:hover{color:var(--body);}
+
+/* Scrollbar */
+::-webkit-scrollbar{width:3px;}
+::-webkit-scrollbar-thumb{background:var(--rim2);}
+</style>
+</head>
+<body>
+
+<!-- BG layers -->
+<div class="bg-layer bg-0" id="bg0"></div>
+<div class="bg-layer bg-1" id="bg1" style="opacity:0"></div>
+<div class="bg-layer bg-2" id="bg2" style="opacity:0"></div>
+<div class="bg-layer bg-3" id="bg3" style="opacity:0"></div>
+<div class="bg-layer bg-4" id="bg4" style="opacity:0"></div>
+<div class="bg-layer bg-5" id="bg5" style="opacity:0"></div>
+
+<div class="stripe"></div>
+
+<!-- LOGO BAR -->
+<div class="logobar">
+  <div class="logo">AP<em>EX</em></div>
+  <div class="logo-badge">LEAN MVP · BETA</div>
+  <div class="step-count" id="stepCount" style="opacity:0">Passo <em>1</em> de 6</div>
+</div>
+
+<!-- PROGRESS TRACK -->
+<div class="progress-track" id="progressTrack" style="opacity:0;transition:opacity .4s">
+  <div class="track-steps">
+    <div class="track-step" id="ts0" onclick="goTo(0)">
+      <div class="track-dot">01</div>
+      <div class="track-label">Início</div>
+    </div>
+    <div class="track-step" id="ts1" onclick="goTo(1)">
+      <div class="track-dot">02</div>
+      <div class="track-label">Identidade</div>
+    </div>
+    <div class="track-step" id="ts2" onclick="goTo(2)">
+      <div class="track-dot">03</div>
+      <div class="track-label">Objetivo</div>
+    </div>
+    <div class="track-step" id="ts3" onclick="goTo(3)">
+      <div class="track-dot">04</div>
+      <div class="track-label">Medidas</div>
+    </div>
+    <div class="track-step" id="ts4" onclick="goTo(4)">
+      <div class="track-dot">05</div>
+      <div class="track-label">Atividade</div>
+    </div>
+    <div class="track-step" id="ts5" onclick="goTo(5)">
+      <div class="track-dot">06</div>
+      <div class="track-label">Personagem</div>
+    </div>
+  </div>
+</div>
+
+<!-- ONBOARDING CONTENT -->
+<div class="onboarding-wrap">
+<div class="steps-container">
+
+  <!-- ── STEP 0: SPLASH ── -->
+  <div class="step-panel active" id="step0">
+    <div class="splash-logo">AP<em>EX</em></div>
+    <div class="splash-sub">O único app que treina com você. IA que conhece seu histórico, seus objetivos e onde você travou ontem.</div>
+    <div class="splash-features">
+      <div class="feat-pill"><div class="dot" style="background:var(--electric)"></div>Coach IA Personalizado</div>
+      <div class="feat-pill"><div class="dot" style="background:var(--pulse)"></div>Gamificação Real</div>
+      <div class="feat-pill"><div class="dot" style="background:var(--ember)"></div>Treino + Nutrição + Recovery</div>
+      <div class="feat-pill"><div class="dot" style="background:var(--candy)"></div>Foto → Macros em 3 segundos</div>
+    </div>
+    <div class="cta-row">
+      <button class="btn-next" onclick="next()">
+        Começar <span class="arrow">→</span>
+      </button>
+      <div class="btn-skip" onclick="next()">Já tenho conta — entrar</div>
+    </div>
+  </div>
+
+  <!-- ── STEP 1: NOME ── -->
+  <div class="step-panel" id="step1">
+    <div class="step-eyebrow"><span class="ey-accent">01</span> Identidade</div>
+    <div class="step-h">Como te <span class="accent">chamamos</span>?</div>
+    <div class="step-sub">Seu coach vai se dirigir a você pelo nome. Isso importa mais do que parece.</div>
+    <div class="field-wrap">
+      <div class="field-label">Seu nome</div>
+      <div class="field-row">
+        <input class="field-input" type="text" placeholder="Lucas" id="inputName" oninput="updateReveal()">
+      </div>
+      <div class="field-note">// Apenas primeiro nome é suficiente</div>
+    </div>
+    <div class="cta-row">
+      <button class="btn-next pulse-accent" onclick="next()">
+        Continuar <span class="arrow">→</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ── STEP 2: OBJETIVO ── -->
+  <div class="step-panel" id="step2">
+    <div class="step-eyebrow"><span class="ey-accent">02</span> Objetivo</div>
+    <div class="step-h">Qual é o seu <span class="accent-ember">objetivo</span>?</div>
+    <div class="step-sub">O APEX vai calibrar seu coach, seus macros e seu plano de treino com base nisso.</div>
+    <div class="options-grid cols-2" style="max-width:560px">
+      <div class="opt-card g-cut" onclick="selectOpt(this,'goal')" data-val="cut">
+        <div class="opt-check">✓</div>
+        <span class="opt-icon">🔥</span>
+        <div class="opt-title">Perder Gordura</div>
+        <div class="opt-desc">Déficit calórico inteligente mantendo músculo</div>
+        <span class="opt-tag">cutting</span>
+      </div>
+      <div class="opt-card g-gain" onclick="selectOpt(this,'goal')" data-val="gain">
+        <div class="opt-check">✓</div>
+        <span class="opt-icon">💪</span>
+        <div class="opt-title">Ganhar Massa</div>
+        <div class="opt-desc">Superávit controlado com foco em hipertrofia</div>
+        <span class="opt-tag">bulking</span>
+      </div>
+      <div class="opt-card g-recomp selected" onclick="selectOpt(this,'goal')" data-val="recomp">
+        <div class="opt-check">✓</div>
+        <span class="opt-icon">⚡</span>
+        <div class="opt-title">Recomposição</div>
+        <div class="opt-desc">Perder gordura e ganhar músculo simultaneamente</div>
+        <span class="opt-tag">recomp</span>
+      </div>
+      <div class="opt-card g-perf" onclick="selectOpt(this,'goal')" data-val="perf">
+        <div class="opt-check">✓</div>
+        <span class="opt-icon">🏆</span>
+        <div class="opt-title">Performance</div>
+        <div class="opt-desc">Máximo desempenho em força ou resistência</div>
+        <span class="opt-tag">performance</span>
+      </div>
+      <div class="opt-card g-health" onclick="selectOpt(this,'goal')" data-val="health">
+        <div class="opt-check">✓</div>
+        <span class="opt-icon">🫀</span>
+        <div class="opt-title">Saúde Geral</div>
+        <div class="opt-desc">Consistência, energia e bem-estar no longo prazo</div>
+        <span class="opt-tag">health</span>
+      </div>
+      <div class="opt-card g-run" onclick="selectOpt(this,'goal')" data-val="run">
+        <div class="opt-check">✓</div>
+        <span class="opt-icon">🏃</span>
+        <div class="opt-title">Correr Melhor</div>
+        <div class="opt-desc">VO2, pace, distância — performance aeróbica</div>
+        <span class="opt-tag">endurance</span>
+      </div>
+    </div>
+    <div class="cta-row" style="margin-top:20px">
+      <button class="btn-next ember-accent" onclick="next()">Esse é meu objetivo <span class="arrow">→</span></button>
+    </div>
+  </div>
+
+  <!-- ── STEP 3: MEDIDAS ── -->
+  <div class="step-panel" id="step3">
+    <div class="step-eyebrow"><span class="ey-accent">03</span> Medidas</div>
+    <div class="step-h">Seus <span class="accent">dados</span> físicos</div>
+    <div class="step-sub">O coach precisa disso para calcular seus macros ideais, déficit calórico e plano de treino personalizado.</div>
+    <div class="metrics-grid">
+      <div class="metric-card">
+        <div class="field-label">Peso</div>
+        <input class="field-input" type="number" placeholder="78" id="inputWeight" oninput="calcTMB()">
+        <div class="field-unit">kg</div>
+      </div>
+      <div class="metric-card">
+        <div class="field-label">Altura</div>
+        <input class="field-input" type="number" placeholder="177" id="inputHeight" oninput="calcTMB()">
+        <div class="field-unit">cm</div>
+      </div>
+      <div class="metric-card">
+        <div class="field-label">Idade</div>
+        <input class="field-input" type="number" placeholder="27" id="inputAge" oninput="calcTMB()">
+        <div class="field-unit">anos</div>
+      </div>
+    </div>
+    <div class="calc-preview" id="calcPreview" style="opacity:.4">
+      <div class="calc-cell"><div class="calc-val" id="calcTMB">—</div><div class="calc-lbl">TMB kcal</div></div>
+      <div class="calc-cell"><div class="calc-val" id="calcTDEE">—</div><div class="calc-lbl">TDEE est.</div></div>
+      <div class="calc-cell"><div class="calc-val" id="calcProt">—</div><div class="calc-lbl">Proteína g</div></div>
+      <div class="calc-cell"><div class="calc-val" id="calcIMC">—</div><div class="calc-lbl">IMC</div></div>
+    </div>
+    <div style="font-family:'Fira Code',monospace;font-size:8px;color:var(--soft);margin-top:6px;letter-spacing:1px;">// Valores calculados automaticamente · ajustados após atividade física</div>
+    <div class="cta-row" style="margin-top:20px">
+      <button class="btn-next" onclick="next()">Confirmar medidas <span class="arrow">→</span></button>
+    </div>
+  </div>
+
+  <!-- ── STEP 4: ATIVIDADE ── -->
+  <div class="step-panel" id="step4">
+    <div class="step-eyebrow"><span class="ey-accent">04</span> Nível de Atividade</div>
+    <div class="step-h">Quanto você se <span class="accent-pulse">move</span>?</div>
+    <div class="step-sub">Isso define o seu TDEE real e a quantidade de calorias que você precisa consumir por dia.</div>
+    <div class="act-grid">
+      <div class="act-card" onclick="selectAct(this)" data-mult="1.2">
+        <div class="act-icon">🛋️</div>
+        <div class="act-info">
+          <div class="act-title">Sedentário</div>
+          <div class="act-desc">Trabalho de escritório, pouco ou nenhum exercício</div>
+        </div>
+        <div class="act-mult">×1.2</div>
+        <div class="act-check">✓</div>
+      </div>
+      <div class="act-card" onclick="selectAct(this)" data-mult="1.375">
+        <div class="act-icon">🚶</div>
+        <div class="act-info">
+          <div class="act-title">Levemente Ativo</div>
+          <div class="act-desc">Exercício leve 1-3 dias por semana</div>
+        </div>
+        <div class="act-mult">×1.375</div>
+        <div class="act-check">✓</div>
+      </div>
+      <div class="act-card selected" onclick="selectAct(this)" data-mult="1.55">
+        <div class="act-icon">🏋️</div>
+        <div class="act-info">
+          <div class="act-title">Moderadamente Ativo</div>
+          <div class="act-desc">Treinos 3-5 dias por semana</div>
+        </div>
+        <div class="act-mult">×1.55</div>
+        <div class="act-check">✓</div>
+      </div>
+      <div class="act-card" onclick="selectAct(this)" data-mult="1.725">
+        <div class="act-icon">⚡</div>
+        <div class="act-info">
+          <div class="act-title">Muito Ativo</div>
+          <div class="act-desc">Treinos pesados 6-7 dias por semana</div>
+        </div>
+        <div class="act-mult">×1.725</div>
+        <div class="act-check">✓</div>
+      </div>
+      <div class="act-card" onclick="selectAct(this)" data-mult="1.9">
+        <div class="act-icon">🔥</div>
+        <div class="act-info">
+          <div class="act-title">Atleta / Duas Sessões</div>
+          <div class="act-desc">Treino duas vezes ao dia, trabalho físico</div>
+        </div>
+        <div class="act-mult">×1.9</div>
+        <div class="act-check">✓</div>
+      </div>
+    </div>
+    <div class="cta-row" style="margin-top:20px">
+      <button class="btn-next pulse-accent" onclick="next()">Esse sou eu <span class="arrow">→</span></button>
+    </div>
+  </div>
+
+  <!-- ── STEP 5: REVEAL ── -->
+  <div class="step-panel" id="step5">
+    <div class="step-eyebrow"><span class="ey-accent">06</span> Seu Personagem</div>
+    <div class="step-h" style="margin-bottom:6px">Conheça seu <span class="accent-gold">alter-ego</span></div>
+    <div class="step-sub" style="margin-bottom:24px">Seu perfil foi criado. Atributos calculados com base nos seus dados e objetivo.</div>
+
+    <div class="reveal-card">
+      <div class="reveal-head">
+        <div class="reveal-avatar" id="revealAvatar">L</div>
+        <div class="reveal-name" id="revealName">LUCAS</div>
+        <div class="reveal-class" id="revealClass">Mesomorfo · Recomposição</div>
+      </div>
+      <div class="reveal-body">
+        <div class="reveal-grid">
+          <div class="reveal-stat"><div class="rev-val electric" id="revTMB">1.847</div><div class="rev-lbl">TMB (kcal)</div></div>
+          <div class="reveal-stat"><div class="rev-val pulse" id="revTDEE">2.862</div><div class="rev-lbl">TDEE (kcal)</div></div>
+          <div class="reveal-stat"><div class="rev-val ember" id="revProt">174</div><div class="rev-lbl">Proteína alvo (g)</div></div>
+          <div class="reveal-stat"><div class="rev-val" id="revGoal" style="color:var(--ember)">Recomposição</div><div class="rev-lbl">Objetivo</div></div>
+        </div>
+
+        <div class="attr-reveal">
+          <div class="ar-row"><span class="ar-label">⚔ Força</span><div class="ar-bar"><div class="ar-fill af-str" style="--w:35%;background:linear-gradient(90deg,#c0392b,#e74c3c);width:35%"></div></div><span class="ar-score">35</span></div>
+          <div class="ar-row"><span class="ar-label">🫀 Cardio</span><div class="ar-bar"><div class="ar-fill" style="width:30%;background:linear-gradient(90deg,#27ae60,var(--pulse))"></div></div><span class="ar-score">30</span></div>
+          <div class="ar-row"><span class="ar-label">⚡ Disciplina</span><div class="ar-bar"><div class="ar-fill" style="width:10%;background:linear-gradient(90deg,var(--electric),#0099cc)"></div></div><span class="ar-score">10</span></div>
+          <div class="ar-row"><span class="ar-label">🥗 Nutrição</span><div class="ar-bar"><div class="ar-fill" style="width:10%;background:linear-gradient(90deg,var(--ember),var(--gold))"></div></div><span class="ar-score">10</span></div>
+          <div class="ar-row"><span class="ar-label">🌙 Recovery</span><div class="ar-bar"><div class="ar-fill" style="width:10%;background:linear-gradient(90deg,#8e44ad,var(--candy))"></div></div><span class="ar-score">10</span></div>
+        </div>
+
+        <div class="xp-starting">
+          <div>
+            <div class="xp-s-label">XP Inicial</div>
+            <div style="font-family:'Fira Code',monospace;font-size:9px;color:var(--soft);margin-top:2px">Nível 1 · Bronze</div>
+          </div>
+          <div class="xp-s-val">0 XP</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="cta-row" style="margin-top:24px">
+      <button class="btn-next" style="padding:18px 52px;font-size:16px;" onclick="enterApp()">
+        ⚡ Entrar no APEX
+      </button>
+      <div class="btn-skip">Revisar dados</div>
+    </div>
+  </div>
+
+</div><!-- /steps-container -->
+</div><!-- /onboarding-wrap -->
+
+<!-- BACK BUTTON -->
+<div class="btn-back" id="backBtn" style="display:none" onclick="back()">← Voltar</div>
+
+<script>
+let currentStep = 0;
+const totalSteps = 6;
+
+function goTo(step) {
+  if (step > currentStep) return; // só volta
+  if (step === currentStep) return;
+  switchStep(step);
+}
+
+function next() {
+  if (currentStep < totalSteps - 1) switchStep(currentStep + 1);
+}
+
+function back() {
+  if (currentStep > 0) switchStep(currentStep - 1);
+}
+
+function switchStep(to) {
+  // hide current
+  document.getElementById('step' + currentStep).classList.remove('active');
+  // show next
+  currentStep = to;
+  const panel = document.getElementById('step' + currentStep);
+  panel.classList.add('active');
+
+  // BG switch
+  document.querySelectorAll('.bg-layer').forEach((el, i) => {
+    el.style.opacity = (i === currentStep) ? '1' : '0';
+  });
+
+  // Progress track
+  const track = document.getElementById('progressTrack');
+  const stepCount = document.getElementById('stepCount');
+  if (currentStep === 0) {
+    track.style.opacity = '0';
+    stepCount.style.opacity = '0';
+  } else {
+    track.style.opacity = '1';
+    stepCount.style.opacity = '1';
+    stepCount.innerHTML = 'Passo <em>' + currentStep + '</em> de ' + (totalSteps - 1);
+  }
+
+  // Track dots
+  for (let i = 1; i < totalSteps; i++) {
+    const ts = document.getElementById('ts' + (i-1));
+    if (!ts) continue;
+    ts.classList.remove('active','done');
+    if (i < currentStep) ts.classList.add('done');
+    else if (i === currentStep) ts.classList.add('active');
+  }
+  // step 0 maps to ts0
+  const ts0 = document.getElementById('ts0');
+  if (ts0) {
+    ts0.classList.remove('active','done');
+    if (currentStep === 1) ts0.classList.add('done');
+    else if (currentStep === 0) ts0.classList.add('active');
+    else ts0.classList.add('done');
+  }
+
+  // Back button
+  document.getElementById('backBtn').style.display = currentStep > 0 ? 'flex' : 'none';
+
+  // If reveal step — update card
+  if (currentStep === 5) updateRevealCard();
+}
+
+// Option selection
+function selectOpt(el, group) {
+  el.closest('.options-grid').querySelectorAll('.opt-card').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+}
+
+function selectAct(el) {
+  document.querySelectorAll('.act-card').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+}
+
+// TMB calculation (Mifflin-St Jeor)
+function calcTMB() {
+  const w = parseFloat(document.getElementById('inputWeight').value) || 0;
+  const h = parseFloat(document.getElementById('inputHeight').value) || 0;
+  const a = parseFloat(document.getElementById('inputAge').value) || 0;
+  const preview = document.getElementById('calcPreview');
+  if (w && h && a) {
+    const tmb = Math.round(10*w + 6.25*h - 5*a + 5);
+    const tdee = Math.round(tmb * 1.55);
+    const prot = Math.round(w * 2.2);
+    const imc = (w / ((h/100) * (h/100))).toFixed(1);
+    document.getElementById('calcTMB').textContent = tmb;
+    document.getElementById('calcTDEE').textContent = tdee;
+    document.getElementById('calcProt').textContent = prot + 'g';
+    document.getElementById('calcIMC').textContent = imc;
+    preview.style.opacity = '1';
+  } else {
+    preview.style.opacity = '.4';
+  }
+}
+
+function updateReveal() {
+  const name = document.getElementById('inputName').value || 'USUÁRIO';
+  document.getElementById('revealAvatar').textContent = name.charAt(0).toUpperCase();
+  document.getElementById('revealName').textContent = name.toUpperCase();
+}
+
+function updateRevealCard() {
+  updateReveal();
+  const w = parseFloat(document.getElementById('inputWeight').value) || 78;
+  const h = parseFloat(document.getElementById('inputHeight').value) || 177;
+  const a = parseFloat(document.getElementById('inputAge').value) || 27;
+  const tmb = Math.round(10*w + 6.25*h - 5*a + 5);
+  const actEl = document.querySelector('.act-card.selected');
+  const mult = actEl ? parseFloat(actEl.dataset.mult) : 1.55;
+  const tdee = Math.round(tmb * mult);
+  const prot = Math.round(w * 2.2);
+  document.getElementById('revTMB').textContent = tmb.toLocaleString('pt-BR');
+  document.getElementById('revTDEE').textContent = tdee.toLocaleString('pt-BR');
+  document.getElementById('revProt').textContent = prot;
+  const goalEl = document.querySelector('.opt-card.selected');
+  const goalMap = {cut:'Perda de Gordura',gain:'Ganho de Massa',recomp:'Recomposição',perf:'Performance',health:'Saúde Geral',run:'Endurance'};
+  if (goalEl) document.getElementById('revGoal').textContent = goalMap[goalEl.dataset.val] || 'Recomposição';
+  const classMap = {cut:'Ectomorfo · Cutting',gain:'Endomorfo · Bulk',recomp:'Mesomorfo · Recomp',perf:'Atleta · Performance',health:'Generalista · Saúde',run:'Corredor · Endurance'};
+  if (goalEl) document.getElementById('revealClass').textContent = classMap[goalEl.dataset.val] || 'Mesomorfo · Recomp';
+}
+
+function enterApp() {
+  // Em produção: redirect para /app
+  alert('🚀 Bem-vindo ao APEX!\n\nEm produção: redirect para /app com dados salvos no Supabase.');
+}
+
+// Initial state
+document.getElementById('ts0').classList.add('active');
+</script>
+
+</body>
+</html>

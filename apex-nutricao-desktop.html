@@ -1,0 +1,1032 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>APEX — Nutrição</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@300;400;500;600&family=Fira+Code:wght@400;500&display=swap');
+
+:root {
+  --ink:      #07090D;
+  --deep:     #0A0F16;
+  --surface:  #0F161F;
+  --card:     #141C27;
+  --rim:      #1A2435;
+  --rim2:     #223040;
+  --electric: #00CCFF;
+  --pulse:    #B4FF00;
+  --ember:    #FF5C00;
+  --frost:    #4DAAFF;
+  --candy:    #FF3CAC;
+  --gold:     #FFC107;
+  --body:     #8BA0B8;
+  --soft:     #3A5068;
+  --head:     #E8F4FF;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:var(--ink); color:var(--body); font-family:'Archivo',sans-serif; min-height:100vh; overflow-x:hidden; }
+
+body::before {
+  content:''; position:fixed; inset:0;
+  background:
+    radial-gradient(ellipse 70% 50% at 60% -5%, rgba(0,204,255,.07) 0%, transparent 60%),
+    radial-gradient(ellipse 50% 40% at 5% 95%, rgba(180,255,0,.04) 0%, transparent 50%),
+    radial-gradient(ellipse 40% 60% at 100% 50%, rgba(255,92,0,.03) 0%, transparent 50%);
+  pointer-events:none; z-index:0;
+}
+body::after {
+  content:''; position:fixed; inset:0;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.025) 2px,rgba(0,0,0,.025) 4px);
+  pointer-events:none; z-index:1000;
+}
+
+/* ── STRIPE ── */
+.stripe { position:fixed; top:0; left:0; right:0; height:3px; background:linear-gradient(90deg,var(--electric),var(--pulse),var(--ember),var(--candy)); z-index:300; }
+
+/* ── TOPNAV ── */
+.topnav {
+  position:fixed; top:3px; left:0; right:0; z-index:200;
+  height:52px; background:rgba(7,9,13,.97);
+  border-bottom:1px solid var(--rim);
+  display:flex; align-items:center;
+  padding:0 24px; gap:0;
+  backdrop-filter:blur(16px);
+}
+.nav-logo {
+  font-family:'Archivo Black',sans-serif;
+  font-size:20px; color:var(--head);
+  letter-spacing:-1px; margin-right:48px;
+}
+.nav-logo em { color:var(--electric); font-style:normal; }
+
+.nav-tabs { display:flex; height:100%; flex:1; }
+.nav-tab {
+  padding:0 18px; height:100%;
+  display:flex; align-items:center; gap:7px;
+  font-size:12px; font-weight:600; letter-spacing:.5px;
+  text-transform:uppercase; color:var(--soft);
+  cursor:pointer; border-bottom:2px solid transparent;
+  transition:all .18s; white-space:nowrap;
+  font-family:'Fira Code',monospace;
+}
+.nav-tab:hover { color:var(--body); }
+.nav-tab.active { color:var(--ember); border-bottom:2px solid var(--ember); background:rgba(255,92,0,.04); }
+.nav-tab .n { font-size:9px; opacity:.5; margin-right:2px; }
+
+.nav-right { display:flex; align-items:center; gap:12px; margin-left:auto; }
+.streak-chip {
+  display:flex; align-items:center; gap:6px;
+  padding:4px 12px;
+  background:rgba(180,255,0,.07);
+  border:1px solid rgba(180,255,0,.2);
+  border-radius:3px;
+  font-family:'Fira Code',monospace; font-size:10px;
+  color:var(--pulse); letter-spacing:1px;
+}
+.xp-chip {
+  display:flex; align-items:center; gap:6px;
+  padding:4px 12px;
+  background:rgba(0,204,255,.07);
+  border:1px solid rgba(0,204,255,.2);
+  border-radius:3px;
+  font-family:'Fira Code',monospace; font-size:10px;
+  color:var(--electric); letter-spacing:1px;
+}
+.avatar {
+  width:32px; height:32px; border-radius:50%;
+  background:linear-gradient(135deg,var(--ember),var(--candy));
+  border:2px solid var(--rim2);
+  display:flex; align-items:center; justify-content:center;
+  font-size:14px; cursor:pointer;
+}
+
+/* ── LAYOUT ── */
+.layout {
+  padding-top:55px;
+  display:grid;
+  grid-template-columns: 280px 1fr 340px;
+  min-height:100vh;
+}
+
+/* scrollbar */
+::-webkit-scrollbar { width:3px; }
+::-webkit-scrollbar-track { background:transparent; }
+::-webkit-scrollbar-thumb { background:var(--rim2); border-radius:2px; }
+
+/* ── LEFT PANEL ── */
+.left {
+  background:rgba(10,15,22,.98);
+  border-right:1px solid var(--rim);
+  padding:20px 16px;
+  display:flex; flex-direction:column; gap:20px;
+  overflow-y:auto; max-height:calc(100vh - 55px);
+  position:sticky; top:55px;
+}
+
+.panel-label {
+  font-family:'Fira Code',monospace;
+  font-size:9px; letter-spacing:2.5px; text-transform:uppercase;
+  color:var(--soft); padding-bottom:10px;
+  border-bottom:1px solid var(--rim);
+  display:flex; align-items:center; gap:8px;
+}
+.panel-label::before { content:'//'; color:var(--rim2); }
+
+/* Daily cockpit */
+.cockpit {
+  background:var(--card);
+  border:1px solid var(--rim);
+  border-radius:10px; overflow:hidden;
+}
+.cockpit-head {
+  padding:14px 16px;
+  background:linear-gradient(135deg,rgba(255,92,0,.08),rgba(255,60,172,.04));
+  border-bottom:1px solid var(--rim);
+  display:flex; align-items:center; justify-content:space-between;
+}
+.cockpit-title {
+  font-family:'Archivo Black',sans-serif;
+  font-size:12px; color:var(--head); letter-spacing:1px; text-transform:uppercase;
+}
+.cockpit-date {
+  font-family:'Fira Code',monospace; font-size:9px; color:var(--soft);
+}
+
+.kcal-display {
+  padding:20px 16px 4px;
+  text-align:center;
+}
+.kcal-big {
+  font-family:'Archivo Black',sans-serif;
+  font-size:52px; line-height:1; letter-spacing:-2px;
+  color:var(--head);
+}
+.kcal-big span { color:var(--ember); }
+.kcal-meta {
+  display:flex; align-items:center; justify-content:center; gap:6px;
+  margin-top:4px; margin-bottom:16px;
+  font-family:'Fira Code',monospace; font-size:10px; color:var(--soft);
+}
+.kcal-meta .target { color:var(--body); }
+.kcal-meta .deficit { color:var(--pulse); font-weight:600; }
+
+/* Caloric progress bar */
+.cal-bar-wrap { padding:0 16px 16px; }
+.cal-bar-track {
+  height:6px; background:rgba(255,255,255,.05);
+  border-radius:1px; overflow:hidden;
+  position:relative;
+}
+.cal-bar-fill {
+  height:100%; border-radius:1px;
+  background:linear-gradient(90deg,var(--ember),var(--gold));
+  position:relative;
+}
+.cal-bar-fill::after {
+  content:''; position:absolute; right:0; top:0; bottom:0;
+  width:4px; background:var(--gold); filter:blur(2px);
+}
+.cal-bar-markers {
+  display:flex; justify-content:space-between;
+  margin-top:5px;
+  font-family:'Fira Code',monospace; font-size:8px; color:var(--soft);
+}
+
+/* Macro rows */
+.macro-rows { padding:0 16px 16px; display:flex; flex-direction:column; gap:9px; }
+.macro-row {
+  display:flex; flex-direction:column; gap:4px;
+}
+.macro-header {
+  display:flex; align-items:center; justify-content:space-between;
+}
+.macro-name {
+  display:flex; align-items:center; gap:7px;
+  font-size:11px; font-weight:600; letter-spacing:.5px; text-transform:uppercase; color:var(--body);
+}
+.macro-dot { width:7px; height:7px; border-radius:50%; flex-shrink:0; }
+.macro-nums {
+  font-family:'Fira Code',monospace; font-size:10px;
+}
+.macro-cur { color:var(--head); }
+.macro-sep { color:var(--soft); }
+.macro-tot { color:var(--soft); }
+.macro-bar {
+  height:4px; background:rgba(255,255,255,.05);
+  border-radius:1px; overflow:hidden;
+}
+.macro-fill { height:100%; border-radius:1px; }
+.fill-prot { background:var(--electric); }
+.fill-carb { background:var(--pulse); }
+.fill-fat  { background:var(--candy); }
+
+/* Hydration */
+.hydration {
+  background:var(--card); border:1px solid var(--rim);
+  border-radius:10px; padding:14px 16px;
+}
+.hydra-row {
+  display:flex; align-items:center; gap:10px; margin-bottom:10px;
+}
+.hydra-icon { font-size:20px; }
+.hydra-val {
+  font-family:'Archivo Black',sans-serif;
+  font-size:22px; color:var(--frost); line-height:1; letter-spacing:-1px;
+}
+.hydra-target { font-family:'Fira Code',monospace; font-size:9px; color:var(--soft); }
+.hydra-cups {
+  display:flex; gap:4px; flex-wrap:wrap;
+}
+.cup {
+  width:22px; height:26px; border-radius:2px 2px 4px 4px;
+  border:1px solid var(--rim2);
+  display:flex; align-items:flex-end; overflow:hidden; cursor:pointer;
+}
+.cup-fill { width:100%; background:var(--frost); border-radius:0 0 3px 3px; transition:height .2s; }
+.cup.full .cup-fill { height:100%; }
+.cup.half .cup-fill { height:50%; }
+.cup.empty .cup-fill { height:0; }
+.cup.add { background:rgba(77,170,255,.06); border:1px dashed var(--rim2); align-items:center; justify-content:center; font-size:13px; color:var(--soft); }
+
+/* TMB/TDEE mini */
+.meta-strip {
+  display:grid; grid-template-columns:1fr 1fr;
+  gap:6px;
+}
+.meta-cell {
+  background:var(--card); border:1px solid var(--rim);
+  border-radius:6px; padding:10px 12px;
+}
+.meta-val { font-family:'Archivo Black',sans-serif; font-size:18px; color:var(--head); line-height:1; letter-spacing:-1px; }
+.meta-lbl { font-family:'Fira Code',monospace; font-size:8px; color:var(--soft); letter-spacing:1.5px; text-transform:uppercase; margin-top:3px; }
+.meta-val.electric { color:var(--electric); }
+.meta-val.pulse { color:var(--pulse); }
+
+/* ── CENTER ── */
+.center {
+  display:flex; flex-direction:column;
+  overflow-y:auto; max-height:calc(100vh - 55px);
+  background:var(--ink);
+}
+
+/* Subheader */
+.subhdr {
+  padding:12px 24px;
+  background:rgba(10,15,22,.98);
+  border-bottom:1px solid var(--rim);
+  display:flex; align-items:center; justify-content:space-between;
+  gap:16px;
+  position:sticky; top:0; z-index:50;
+}
+.view-tabs { display:flex; gap:3px; }
+.vt {
+  padding:6px 14px; font-family:'Fira Code',monospace;
+  font-size:10px; font-weight:500; letter-spacing:1px; text-transform:uppercase;
+  border:1px solid var(--rim); border-radius:3px;
+  cursor:pointer; color:var(--soft); transition:all .18s;
+}
+.vt:hover { color:var(--body); border-color:var(--rim2); }
+.vt.on { background:rgba(255,92,0,.1); border-color:rgba(255,92,0,.3); color:var(--ember); }
+
+.add-meal-btn {
+  display:flex; align-items:center; gap:7px;
+  padding:8px 16px;
+  background:rgba(255,92,0,.1);
+  border:1px solid rgba(255,92,0,.35);
+  border-radius:4px;
+  font-family:'Fira Code',monospace; font-size:10px; letter-spacing:1.5px; text-transform:uppercase;
+  color:var(--ember); cursor:pointer; transition:all .18s;
+}
+.add-meal-btn:hover { background:rgba(255,92,0,.18); }
+
+/* ── CHAT SECTION ── */
+.chat-area {
+  flex:1; display:flex; flex-direction:column;
+  padding:24px;
+  gap:16px;
+}
+
+.chat-label {
+  font-family:'Fira Code',monospace; font-size:9px; letter-spacing:2.5px;
+  text-transform:uppercase; color:var(--soft);
+  display:flex; align-items:center; gap:10px;
+}
+.chat-label::before { content:'//'; color:var(--rim2); }
+.chat-label .live {
+  width:6px; height:6px; border-radius:50%; background:var(--pulse);
+  animation:livepulse 1.5s infinite;
+}
+@keyframes livepulse {
+  0%,100%{box-shadow:0 0 0 0 rgba(180,255,0,.5)}
+  50%{box-shadow:0 0 0 4px rgba(180,255,0,0)}
+}
+
+/* Messages */
+.msg-list { display:flex; flex-direction:column; gap:12px; }
+
+.msg { display:flex; gap:10px; align-items:flex-start; }
+.msg.user { flex-direction:row-reverse; }
+
+.msg-avatar {
+  width:28px; height:28px; border-radius:50%; flex-shrink:0;
+  display:flex; align-items:center; justify-content:center; font-size:13px;
+}
+.av-ai { background:linear-gradient(135deg,rgba(0,204,255,.2),rgba(180,255,0,.1)); border:1px solid rgba(0,204,255,.2); }
+.av-user { background:linear-gradient(135deg,rgba(255,92,0,.25),rgba(255,60,172,.15)); border:1px solid rgba(255,92,0,.2); }
+
+.bubble {
+  max-width:72%; padding:11px 15px;
+  border-radius:2px; font-size:13.5px; line-height:1.65;
+  position:relative;
+}
+.bubble-ai {
+  background:var(--card); border:1px solid var(--rim);
+  color:var(--body); border-radius:2px 10px 10px 10px;
+}
+.bubble-user {
+  background:rgba(255,92,0,.1); border:1px solid rgba(255,92,0,.2);
+  color:var(--head); border-radius:10px 2px 10px 10px;
+  text-align:right;
+}
+
+.bubble-ai strong { color:var(--head); }
+.bubble-ai .hi { color:var(--pulse); font-weight:600; }
+.bubble-ai .val { color:var(--electric); font-family:'Fira Code',monospace; font-size:12px; }
+
+/* Macro result card inside chat */
+.macro-result {
+  background:var(--surface); border:1px solid rgba(255,92,0,.2);
+  border-radius:8px; padding:14px 16px; margin-top:10px;
+}
+.macro-result-title {
+  font-family:'Fira Code',monospace; font-size:9px; letter-spacing:2px;
+  color:var(--ember); text-transform:uppercase; margin-bottom:10px;
+  display:flex; align-items:center; justify-content:space-between;
+}
+.macro-result-title .est { color:var(--soft); }
+.macro-result-grid {
+  display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-bottom:10px;
+}
+.mr-cell { text-align:center; }
+.mr-val { font-family:'Archivo Black',sans-serif; font-size:18px; line-height:1; }
+.mr-lbl { font-family:'Fira Code',monospace; font-size:8px; color:var(--soft); letter-spacing:1px; margin-top:2px; text-transform:uppercase; }
+.save-row { display:flex; gap:6px; margin-top:8px; }
+.save-btn {
+  flex:1; padding:8px; border-radius:3px;
+  font-family:'Fira Code',monospace; font-size:9px; letter-spacing:1.5px; text-transform:uppercase;
+  cursor:pointer; transition:all .18s;
+}
+.save-confirm { background:rgba(180,255,0,.1); border:1px solid rgba(180,255,0,.25); color:var(--pulse); }
+.save-confirm:hover { background:rgba(180,255,0,.18); }
+.save-edit { background:rgba(0,204,255,.06); border:1px solid rgba(0,204,255,.15); color:var(--electric); }
+.save-edit:hover { background:rgba(0,204,255,.12); }
+
+/* Photo preview in chat */
+.photo-preview {
+  background:var(--surface); border:1px solid var(--rim);
+  border-radius:6px; padding:10px;
+  display:flex; gap:10px; align-items:center;
+  margin-top:6px;
+}
+.photo-thumb {
+  width:56px; height:56px; border-radius:4px; flex-shrink:0;
+  background:linear-gradient(135deg,#1a2a1a,#2a1a0a);
+  border:1px solid var(--rim2);
+  display:flex; align-items:center; justify-content:center; font-size:22px;
+  position:relative; overflow:hidden;
+}
+.photo-thumb::after {
+  content:'📸';
+  position:absolute; bottom:2px; right:2px; font-size:11px;
+  background:rgba(0,0,0,.6); border-radius:2px; padding:1px 2px;
+}
+.photo-meta { flex:1; }
+.photo-name { font-size:12px; font-weight:600; color:var(--head); margin-bottom:3px; }
+.photo-note { font-family:'Fira Code',monospace; font-size:9px; color:var(--soft); }
+.discard-note {
+  font-family:'Fira Code',monospace; font-size:8px;
+  color:var(--soft); display:flex; align-items:center; gap:4px;
+  margin-top:6px;
+}
+.discard-note::before { content:'//'; }
+
+/* Typing indicator */
+.typing {
+  display:flex; align-items:center; gap:5px;
+  padding:11px 15px;
+}
+.typing-dot {
+  width:5px; height:5px; border-radius:50%;
+  background:var(--electric); opacity:.5;
+  animation:tdot 1.2s infinite;
+}
+.typing-dot:nth-child(2) { animation-delay:.2s; }
+.typing-dot:nth-child(3) { animation-delay:.4s; }
+@keyframes tdot { 0%,80%,100%{transform:scale(.8);opacity:.3}40%{transform:scale(1.2);opacity:1} }
+
+/* Input area */
+.chat-input-wrap {
+  margin-top:auto;
+  background:rgba(10,15,22,.98);
+  border-top:1px solid var(--rim);
+  padding:14px 24px;
+  position:sticky; bottom:0;
+}
+.chat-input-row {
+  display:flex; gap:8px; align-items:flex-end;
+}
+.chat-input {
+  flex:1; background:var(--surface); border:1px solid var(--rim2);
+  border-radius:6px; padding:11px 14px;
+  font-family:'Archivo',sans-serif; font-size:13.5px; color:var(--head);
+  resize:none; line-height:1.5; min-height:44px; max-height:100px;
+  transition:border-color .18s;
+}
+.chat-input:focus { outline:none; border-color:rgba(255,92,0,.4); }
+.chat-input::placeholder { color:var(--soft); }
+.input-actions { display:flex; flex-direction:column; gap:6px; }
+.icon-btn {
+  width:40px; height:40px; border-radius:5px;
+  display:flex; align-items:center; justify-content:center;
+  cursor:pointer; font-size:16px; transition:all .18s;
+}
+.icon-btn.camera { background:rgba(255,92,0,.1); border:1px solid rgba(255,92,0,.2); }
+.icon-btn.camera:hover { background:rgba(255,92,0,.2); }
+.icon-btn.send { background:var(--ember); border:1px solid rgba(255,92,0,.6); }
+.icon-btn.send:hover { background:#ff7020; }
+
+.input-hint {
+  margin-top:6px;
+  font-family:'Fira Code',monospace; font-size:9px; color:var(--soft);
+  display:flex; gap:16px;
+}
+.input-hint span::before { content:'↑ '; }
+
+/* ── RIGHT PANEL ── */
+.right {
+  background:rgba(10,15,22,.98);
+  border-left:1px solid var(--rim);
+  padding:20px 16px;
+  display:flex; flex-direction:column; gap:20px;
+  overflow-y:auto; max-height:calc(100vh - 55px);
+  position:sticky; top:55px;
+}
+
+/* Meal history */
+.meal-card {
+  background:var(--card); border:1px solid var(--rim);
+  border-radius:8px; overflow:hidden; cursor:pointer;
+  transition:all .18s;
+}
+.meal-card:hover { border-color:var(--rim2); transform:translateX(-3px); }
+.meal-header {
+  padding:10px 14px;
+  background:var(--surface);
+  border-bottom:1px solid var(--rim);
+  display:flex; align-items:center; justify-content:space-between;
+}
+.meal-time { font-family:'Fira Code',monospace; font-size:9px; color:var(--soft); letter-spacing:1px; }
+.meal-kcal {
+  font-family:'Archivo Black',sans-serif; font-size:13px;
+  color:var(--ember); letter-spacing:-0.5px;
+}
+.meal-body { padding:10px 14px; }
+.meal-name { font-size:13px; font-weight:600; color:var(--head); margin-bottom:6px; }
+.meal-macros { display:flex; gap:8px; }
+.meal-macro {
+  font-family:'Fira Code',monospace; font-size:9px;
+  padding:2px 6px; border-radius:2px;
+  display:flex; align-items:center; gap:4px;
+}
+.mm-prot { background:rgba(0,204,255,.08); color:var(--electric); border:1px solid rgba(0,204,255,.15); }
+.mm-carb { background:rgba(180,255,0,.08); color:var(--pulse); border:1px solid rgba(180,255,0,.15); }
+.mm-fat  { background:rgba(255,60,172,.08); color:var(--candy); border:1px solid rgba(255,60,172,.15); }
+.ai-tag {
+  display:inline-flex; align-items:center; gap:4px;
+  font-family:'Fira Code',monospace; font-size:8px; letter-spacing:1px;
+  color:var(--soft); margin-top:5px;
+}
+.ai-tag::before { content:'🤖'; font-size:10px; }
+
+/* Weekly macro chart */
+.week-chart {
+  background:var(--card); border:1px solid var(--rim);
+  border-radius:8px; padding:14px 16px;
+}
+.bars-row {
+  display:flex; gap:5px; align-items:flex-end; height:72px; margin:12px 0 6px;
+}
+.bar-col { flex:1; display:flex; flex-direction:column; align-items:center; gap:3px; }
+.bar-seg {
+  width:100%; border-radius:2px 2px 0 0; min-height:2px;
+}
+.bar-day { font-family:'Fira Code',monospace; font-size:8px; color:var(--soft); }
+.bar-day.today { color:var(--ember); }
+.bar-legend {
+  display:flex; gap:10px; margin-top:4px;
+}
+.leg-item {
+  display:flex; align-items:center; gap:5px;
+  font-family:'Fira Code',monospace; font-size:8px; color:var(--soft);
+}
+.leg-dot { width:6px; height:6px; border-radius:50%; }
+
+/* Deficit history */
+.deficit-row {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:6px 10px; border-radius:4px;
+  font-size:12px; cursor:pointer; transition:background .15s;
+}
+.deficit-row:hover { background:rgba(255,255,255,.02); }
+.def-date { font-family:'Fira Code',monospace; font-size:9px; color:var(--soft); }
+.def-val { font-family:'Archivo Black',sans-serif; font-size:13px; }
+.def-val.neg { color:var(--pulse); }
+.def-val.pos { color:var(--candy); }
+.def-bar-mini { width:60px; height:4px; background:rgba(255,255,255,.05); border-radius:1px; overflow:hidden; }
+.def-fill { height:100%; border-radius:1px; }
+
+/* XP earned today */
+.xp-earned {
+  background:linear-gradient(135deg,rgba(180,255,0,.06),rgba(0,204,255,.03));
+  border:1px solid rgba(180,255,0,.15);
+  border-radius:8px; padding:14px 16px;
+}
+.xp-row { display:flex; align-items:center; gap:10px; }
+.xp-icon { font-size:22px; }
+.xp-today { font-family:'Archivo Black',sans-serif; font-size:22px; color:var(--pulse); line-height:1; }
+.xp-lbl { font-family:'Fira Code',monospace; font-size:8px; color:var(--soft); letter-spacing:1px; text-transform:uppercase; }
+.xp-actions { margin-top:10px; display:flex; flex-direction:column; gap:4px; }
+.xp-action {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:5px 8px; background:rgba(255,255,255,.02); border-radius:3px;
+  font-size:11px; color:var(--body);
+}
+.xp-pts { font-family:'Fira Code',monospace; font-size:10px; color:var(--pulse); }
+
+/* stat rows */
+.stat-r {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:7px 10px; background:rgba(255,255,255,.02);
+  border:1px solid transparent; border-radius:3px;
+  cursor:pointer; transition:all .15s;
+}
+.stat-r:hover { background:rgba(255,92,0,.04); border-color:rgba(255,92,0,.15); }
+.stat-left-inner { display:flex; align-items:center; gap:8px; }
+.s-ic { font-size:13px; width:18px; text-align:center; }
+.s-nm { font-family:'Fira Code',monospace; font-size:10px; letter-spacing:1px; text-transform:uppercase; color:var(--soft); }
+.s-vl { font-family:'Archivo Black',sans-serif; font-size:14px; color:var(--head); }
+.s-un { font-size:10px; color:var(--soft); margin-left:2px; }
+
+/* animations */
+@keyframes fadeUp { from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)} }
+.left { animation:fadeUp .4s ease both; }
+.center { animation:fadeUp .4s .08s ease both; }
+.right { animation:fadeUp .4s .16s ease both; }
+.bubble { animation:fadeUp .25s ease both; }
+.msg:nth-child(2) .bubble { animation-delay:.05s; }
+.msg:nth-child(3) .bubble { animation-delay:.1s; }
+.msg:nth-child(4) .bubble { animation-delay:.15s; }
+.msg:nth-child(5) .bubble { animation-delay:.2s; }
+.msg:nth-child(6) .bubble { animation-delay:.25s; }
+</style>
+</head>
+<body>
+
+<div class="stripe"></div>
+
+<!-- TOPNAV -->
+<nav class="topnav">
+  <div class="nav-logo">AP<em>EX</em></div>
+  <div class="nav-tabs">
+    <div class="nav-tab"><span class="n">01</span>Perfil</div>
+    <div class="nav-tab"><span class="n">02</span>Treino</div>
+    <div class="nav-tab active"><span class="n">03</span>Nutrição</div>
+    <div class="nav-tab"><span class="n">04</span>Coach IA</div>
+  </div>
+  <div class="nav-right">
+    <div class="streak-chip">🔥 18 dias</div>
+    <div class="xp-chip">⚡ 2.340 XP</div>
+    <div class="avatar">L</div>
+  </div>
+</nav>
+
+<div class="layout">
+
+  <!-- ── LEFT ── -->
+  <aside class="left">
+
+    <!-- Daily Cockpit -->
+    <div class="cockpit">
+      <div class="cockpit-head">
+        <div class="cockpit-title">Painel de Hoje</div>
+        <div class="cockpit-date">TER · 21 MAI</div>
+      </div>
+
+      <div class="kcal-display">
+        <div class="kcal-big"><span>1.840</span> <span style="font-size:24px;color:var(--soft)">/</span> <span style="color:var(--body);font-size:32px">2.500</span></div>
+        <div class="kcal-meta">
+          <span class="target">kcal · meta: déficit</span>
+          <span style="color:var(--rim2)">|</span>
+          <span class="deficit">−660 kcal</span>
+        </div>
+      </div>
+
+      <div class="cal-bar-wrap">
+        <div class="cal-bar-track">
+          <div class="cal-bar-fill" style="width:73.6%"></div>
+        </div>
+        <div class="cal-bar-markers"><span>0</span><span>1.250</span><span>2.500</span></div>
+      </div>
+
+      <div class="macro-rows">
+        <div class="macro-row">
+          <div class="macro-header">
+            <span class="macro-name"><div class="macro-dot" style="background:var(--electric)"></div>Proteína</span>
+            <span class="macro-nums"><span class="macro-cur">186g</span><span class="macro-sep"> / </span><span class="macro-tot">220g</span></span>
+          </div>
+          <div class="macro-bar"><div class="macro-fill fill-prot" style="width:84%"></div></div>
+        </div>
+        <div class="macro-row">
+          <div class="macro-header">
+            <span class="macro-name"><div class="macro-dot" style="background:var(--pulse)"></div>Carboidrato</span>
+            <span class="macro-nums"><span class="macro-cur">194g</span><span class="macro-sep"> / </span><span class="macro-tot">250g</span></span>
+          </div>
+          <div class="macro-bar"><div class="macro-fill fill-carb" style="width:77%"></div></div>
+        </div>
+        <div class="macro-row">
+          <div class="macro-header">
+            <span class="macro-name"><div class="macro-dot" style="background:var(--candy)"></div>Gordura</span>
+            <span class="macro-nums"><span class="macro-cur">52g</span><span class="macro-sep"> / </span><span class="macro-tot">70g</span></span>
+          </div>
+          <div class="macro-bar"><div class="macro-fill fill-fat" style="width:74%"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Hydration -->
+    <div class="hydration">
+      <div class="panel-label">Hidratação</div>
+      <div class="hydra-row" style="margin-top:10px">
+        <span class="hydra-icon">💧</span>
+        <div>
+          <div class="hydra-val">2.200</div>
+          <div class="hydra-target">/ 3.000 ml · meta diária</div>
+        </div>
+      </div>
+      <div class="hydra-cups">
+        <div class="cup full"><div class="cup-fill"></div></div>
+        <div class="cup full"><div class="cup-fill"></div></div>
+        <div class="cup full"><div class="cup-fill"></div></div>
+        <div class="cup full"><div class="cup-fill"></div></div>
+        <div class="cup full"><div class="cup-fill"></div></div>
+        <div class="cup half"><div class="cup-fill" style="height:55%"></div></div>
+        <div class="cup empty"><div class="cup-fill"></div></div>
+        <div class="cup empty"><div class="cup-fill"></div></div>
+        <div class="cup add">＋</div>
+      </div>
+    </div>
+
+    <!-- TMB / TDEE -->
+    <div>
+      <div class="panel-label">Metabolismo</div>
+      <div class="meta-strip" style="margin-top:10px">
+        <div class="meta-cell">
+          <div class="meta-val electric">1.920</div>
+          <div class="meta-lbl">TMB (kcal)</div>
+        </div>
+        <div class="meta-cell">
+          <div class="meta-val pulse">2.880</div>
+          <div class="meta-lbl">TDEE (kcal)</div>
+        </div>
+        <div class="meta-cell">
+          <div class="meta-val" style="color:var(--ember)">−380</div>
+          <div class="meta-lbl">Déficit alvo</div>
+        </div>
+        <div class="meta-cell">
+          <div class="meta-val" style="color:var(--frost)">78 kg</div>
+          <div class="meta-lbl">Peso atual</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quick stats -->
+    <div>
+      <div class="panel-label">Resumo</div>
+      <div style="display:flex;flex-direction:column;gap:5px;margin-top:10px">
+        <div class="stat-r"><div class="stat-left-inner"><span class="s-ic">🍽️</span><span class="s-nm">Refeições</span></div><span><span class="s-vl">3</span><span class="s-un">hoje</span></span></div>
+        <div class="stat-r"><div class="stat-left-inner"><span class="s-ic">📸</span><span class="s-nm">Fotos usadas</span></div><span><span class="s-vl">2</span><span class="s-un">via IA</span></span></div>
+        <div class="stat-r"><div class="stat-left-inner"><span class="s-ic">🔥</span><span class="s-nm">Dias déficit</span></div><span><span class="s-vl">5</span><span class="s-un">/ 7 dias</span></span></div>
+        <div class="stat-r"><div class="stat-left-inner"><span class="s-ic">🥩</span><span class="s-nm">Meta proteína</span></div><span style="color:var(--pulse);font-family:'Fira Code',monospace;font-size:10px">84%</span></div>
+      </div>
+    </div>
+
+  </aside>
+
+  <!-- ── CENTER ── -->
+  <main class="center">
+
+    <div class="subhdr">
+      <div class="view-tabs">
+        <div class="vt on">Chat + Registro</div>
+        <div class="vt">Histórico</div>
+        <div class="vt">Análise Semanal</div>
+      </div>
+      <button class="add-meal-btn">📸 Registrar Refeição</button>
+    </div>
+
+    <div class="chat-area">
+
+      <div class="chat-label"><div class="live"></div>Coach APEX — Nutrição · contextualizado com seus dados de hoje</div>
+
+      <div class="msg-list">
+
+        <!-- AI greeting -->
+        <div class="msg">
+          <div class="msg-avatar av-ai">🤖</div>
+          <div class="bubble bubble-ai">
+            Bom dia, Lucas. Você está com <span class="hi">2.200 ml de água</span> e <span class="hi">3 refeições</span> registradas. Faltam <span class="val">660 kcal</span> e <span class="val">34g de proteína</span> para bater suas metas de hoje. <strong>Você treinou pesado ontem (Pull B)</strong>, então a recuperação muscular vai depender bastante dessa proteína. Vamos fechar bem o dia?
+          </div>
+        </div>
+
+        <!-- User sends photo -->
+        <div class="msg user">
+          <div class="msg-avatar av-user">L</div>
+          <div class="bubble bubble-user">
+            Acabei de almoçar, mandando a foto
+            <div class="photo-preview" style="text-align:left">
+              <div class="photo-thumb">🥗</div>
+              <div class="photo-meta">
+                <div class="photo-name">Almoço — 13:42</div>
+                <div class="photo-note">frango-grelhado.jpg · 1.4 MB</div>
+                <div class="discard-note">foto processada e descartada · zero storage</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- AI analyzing -->
+        <div class="msg">
+          <div class="msg-avatar av-ai">🤖</div>
+          <div class="bubble bubble-ai">
+            Analisando a foto... identifico <strong>frango grelhado (~180g)</strong>, <strong>arroz integral (~120g cozido)</strong>, <strong>brócolis refogado (~80g)</strong> e o que parece ser <strong>azeite na finalização</strong>. Aqui está a estimativa:
+
+            <div class="macro-result">
+              <div class="macro-result-title">
+                <span>ESTIMATIVA DE MACROS</span>
+                <span class="est">// IA VISION · EDITE SE NECESSÁRIO</span>
+              </div>
+              <div class="macro-result-grid">
+                <div class="mr-cell"><div class="mr-val" style="color:var(--ember)">498</div><div class="mr-lbl">kcal</div></div>
+                <div class="mr-cell"><div class="mr-val" style="color:var(--electric)">52g</div><div class="mr-lbl">proteína</div></div>
+                <div class="mr-cell"><div class="mr-val" style="color:var(--pulse)">38g</div><div class="mr-lbl">carbs</div></div>
+                <div class="mr-cell"><div class="mr-val" style="color:var(--candy)">11g</div><div class="mr-lbl">gordura</div></div>
+              </div>
+              <div class="save-row">
+                <button class="save-btn save-confirm">✓ Confirmar e Salvar +30 XP</button>
+                <button class="save-btn save-edit">✎ Editar</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- User confirms -->
+        <div class="msg user">
+          <div class="msg-avatar av-user">L</div>
+          <div class="bubble bubble-user">Confirmar</div>
+        </div>
+
+        <!-- AI saves and advises -->
+        <div class="msg">
+          <div class="msg-avatar av-ai">🤖</div>
+          <div class="bubble bubble-ai">
+            ✅ <strong>Refeição salva.</strong> <span class="hi">+30 XP</span> adicionados — você está com <span class="val">2.340 XP</span> hoje.<br><br>
+            Agora você tem <span class="val">2.338 kcal</span> no total e <span class="val">238g de proteína</span>. Faltam apenas <span class="hi">162 kcal</span> e <span class="hi">-18g proteína</span> (você já está ótimo). Para o jantar, algo leve como <strong>omelete com queijo cottage</strong> fecha bem seus macros sem extrapolar calorias. Quer que eu monte uma sugestão completa?
+          </div>
+        </div>
+
+        <!-- Typing indicator -->
+        <div class="msg">
+          <div class="msg-avatar av-ai">🤖</div>
+          <div class="bubble bubble-ai" style="background:var(--surface)">
+            <div class="typing">
+              <div class="typing-dot"></div>
+              <div class="typing-dot"></div>
+              <div class="typing-dot"></div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Input -->
+      <div class="chat-input-wrap">
+        <div class="chat-input-row">
+          <textarea class="chat-input" placeholder="Registre uma refeição, mande foto ou pergunte qualquer coisa sobre nutrição..." rows="1"></textarea>
+          <div class="input-actions">
+            <div class="icon-btn camera" title="Enviar foto de refeição">📸</div>
+            <div class="icon-btn send" title="Enviar">↑</div>
+          </div>
+        </div>
+        <div class="input-hint">
+          <span>Registrar água</span>
+          <span>Ver déficit do dia</span>
+          <span>Sugerir jantar</span>
+          <span>Análise da semana</span>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- ── RIGHT ── -->
+  <aside class="right">
+
+    <!-- XP earned today -->
+    <div class="xp-earned">
+      <div class="panel-label">XP de Nutrição Hoje</div>
+      <div class="xp-row" style="margin-top:10px">
+        <div class="xp-icon">⚡</div>
+        <div>
+          <div class="xp-today">+75 XP</div>
+          <div class="xp-lbl">ganhos hoje</div>
+        </div>
+      </div>
+      <div class="xp-actions">
+        <div class="xp-action"><span>Refeição registrada ×3</span><span class="xp-pts">+45 XP</span></div>
+        <div class="xp-action"><span>Água 2L batida</span><span class="xp-pts">+15 XP</span></div>
+        <div class="xp-action" style="color:var(--soft)"><span>Meta proteína (pendente)</span><span class="xp-pts" style="color:var(--rim2)">+30 XP</span></div>
+        <div class="xp-action" style="color:var(--soft)"><span>Fechar déficit (pendente)</span><span class="xp-pts" style="color:var(--rim2)">+30 XP</span></div>
+      </div>
+    </div>
+
+    <!-- Meal history today -->
+    <div>
+      <div class="panel-label">Refeições de Hoje</div>
+      <div style="display:flex;flex-direction:column;gap:7px;margin-top:10px">
+
+        <div class="meal-card">
+          <div class="meal-header">
+            <span class="meal-time">07:32 · CAFÉ DA MANHÃ</span>
+            <span class="meal-kcal">482 kcal</span>
+          </div>
+          <div class="meal-body">
+            <div class="meal-name">Ovos mexidos + aveia + banana</div>
+            <div class="meal-macros">
+              <span class="meal-macro mm-prot">P 38g</span>
+              <span class="meal-macro mm-carb">C 52g</span>
+              <span class="meal-macro mm-fat">G 14g</span>
+            </div>
+            <div class="ai-tag">via foto · estimativa IA</div>
+          </div>
+        </div>
+
+        <div class="meal-card">
+          <div class="meal-header">
+            <span class="meal-time">10:15 · LANCHE</span>
+            <span class="meal-kcal">220 kcal</span>
+          </div>
+          <div class="meal-body">
+            <div class="meal-name">Iogurte grego + whey + castanhas</div>
+            <div class="meal-macros">
+              <span class="meal-macro mm-prot">P 34g</span>
+              <span class="meal-macro mm-carb">C 12g</span>
+              <span class="meal-macro mm-fat">G 8g</span>
+            </div>
+            <div class="ai-tag">registrado via chat</div>
+          </div>
+        </div>
+
+        <div class="meal-card" style="border-color:rgba(255,92,0,.2)">
+          <div class="meal-header" style="background:rgba(255,92,0,.05)">
+            <span class="meal-time">13:42 · ALMOÇO</span>
+            <span class="meal-kcal" style="color:var(--pulse)">498 kcal ✓</span>
+          </div>
+          <div class="meal-body">
+            <div class="meal-name">Frango + arroz integral + brócolis</div>
+            <div class="meal-macros">
+              <span class="meal-macro mm-prot">P 52g</span>
+              <span class="meal-macro mm-carb">C 38g</span>
+              <span class="meal-macro mm-fat">G 11g</span>
+            </div>
+            <div class="ai-tag" style="color:var(--ember)">salvo agora · foto descartada</div>
+          </div>
+        </div>
+
+        <div class="meal-card" style="opacity:.4;border-style:dashed">
+          <div class="meal-header">
+            <span class="meal-time">JANTAR · PENDENTE</span>
+            <span style="font-family:'Fira Code',monospace;font-size:9px;color:var(--soft)">~162 kcal restantes</span>
+          </div>
+          <div class="meal-body" style="font-size:12px;color:var(--soft)">Registre via foto ou chat</div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Weekly macro chart -->
+    <div class="week-chart">
+      <div class="panel-label">Déficit — 7 Dias</div>
+      <div class="bars-row">
+        <!-- each day: prot + carb + fat stacked -->
+        <div class="bar-col">
+          <div class="bar-seg" style="height:28px;background:rgba(0,204,255,.3)"></div>
+          <div class="bar-seg" style="height:20px;background:rgba(180,255,0,.3)"></div>
+          <div class="bar-seg" style="height:10px;background:rgba(255,60,172,.3)"></div>
+          <div class="bar-day">SEG</div>
+        </div>
+        <div class="bar-col">
+          <div class="bar-seg" style="height:24px;background:rgba(0,204,255,.3)"></div>
+          <div class="bar-seg" style="height:16px;background:rgba(180,255,0,.3)"></div>
+          <div class="bar-seg" style="height:8px;background:rgba(255,60,172,.3)"></div>
+          <div class="bar-day">TER</div>
+        </div>
+        <div class="bar-col">
+          <div class="bar-seg" style="height:32px;background:rgba(0,204,255,.3)"></div>
+          <div class="bar-seg" style="height:22px;background:rgba(180,255,0,.3)"></div>
+          <div class="bar-seg" style="height:12px;background:rgba(255,60,172,.3)"></div>
+          <div class="bar-day">QUA</div>
+        </div>
+        <div class="bar-col">
+          <div class="bar-seg" style="height:20px;background:rgba(0,204,255,.2)"></div>
+          <div class="bar-seg" style="height:14px;background:rgba(180,255,0,.2)"></div>
+          <div class="bar-seg" style="height:7px;background:rgba(255,60,172,.2)"></div>
+          <div class="bar-day">QUI</div>
+        </div>
+        <div class="bar-col">
+          <div class="bar-seg" style="height:30px;background:rgba(0,204,255,.3)"></div>
+          <div class="bar-seg" style="height:18px;background:rgba(180,255,0,.3)"></div>
+          <div class="bar-seg" style="height:9px;background:rgba(255,60,172,.3)"></div>
+          <div class="bar-day">SEX</div>
+        </div>
+        <div class="bar-col">
+          <div class="bar-seg" style="height:18px;background:rgba(0,204,255,.2)"></div>
+          <div class="bar-seg" style="height:12px;background:rgba(180,255,0,.2)"></div>
+          <div class="bar-seg" style="height:6px;background:rgba(255,60,172,.2)"></div>
+          <div class="bar-day">SAB</div>
+        </div>
+        <div class="bar-col">
+          <div class="bar-seg" style="height:22px;background:rgba(0,204,255,.55)"></div>
+          <div class="bar-seg" style="height:15px;background:rgba(180,255,0,.55)"></div>
+          <div class="bar-seg" style="height:7px;background:rgba(255,60,172,.55)"></div>
+          <div class="bar-day today">HOJ</div>
+        </div>
+      </div>
+      <div class="bar-legend">
+        <div class="leg-item"><div class="leg-dot" style="background:var(--electric)"></div>Proteína</div>
+        <div class="leg-item"><div class="leg-dot" style="background:var(--pulse)"></div>Carbos</div>
+        <div class="leg-item"><div class="leg-dot" style="background:var(--candy)"></div>Gordura</div>
+      </div>
+    </div>
+
+    <!-- Deficit history -->
+    <div>
+      <div class="panel-label">Balanço Calórico — 7 dias</div>
+      <div style="display:flex;flex-direction:column;gap:2px;margin-top:10px">
+        <div class="deficit-row">
+          <span class="def-date">SEG 19</span>
+          <div class="def-bar-mini"><div class="def-fill" style="width:80%;background:rgba(180,255,0,.5)"></div></div>
+          <span class="def-val neg">−720</span>
+        </div>
+        <div class="deficit-row">
+          <span class="def-date">TER 20</span>
+          <div class="def-bar-mini"><div class="def-fill" style="width:60%;background:rgba(180,255,0,.4)"></div></div>
+          <span class="def-val neg">−540</span>
+        </div>
+        <div class="deficit-row">
+          <span class="def-date">QUA 21</span>
+          <div class="def-bar-mini"><div class="def-fill" style="width:90%;background:rgba(180,255,0,.6)"></div></div>
+          <span class="def-val neg">−810</span>
+        </div>
+        <div class="deficit-row">
+          <span class="def-date">QUI 22</span>
+          <div class="def-bar-mini"><div class="def-fill" style="width:20%;background:rgba(255,92,0,.4)"></div></div>
+          <span class="def-val pos">+180</span>
+        </div>
+        <div class="deficit-row">
+          <span class="def-date">SEX 23</span>
+          <div class="def-bar-mini"><div class="def-fill" style="width:70%;background:rgba(180,255,0,.5)"></div></div>
+          <span class="def-val neg">−630</span>
+        </div>
+        <div class="deficit-row">
+          <span class="def-date">SAB 24</span>
+          <div class="def-bar-mini"><div class="def-fill" style="width:15%;background:rgba(255,92,0,.35)"></div></div>
+          <span class="def-val pos">+140</span>
+        </div>
+        <div class="deficit-row" style="background:rgba(255,92,0,.04);border-radius:4px">
+          <span class="def-date" style="color:var(--ember)">HOJ 25</span>
+          <div class="def-bar-mini"><div class="def-fill" style="width:52%;background:rgba(180,255,0,.45)"></div></div>
+          <span class="def-val neg">−660</span>
+        </div>
+        <div style="margin-top:8px;padding:8px 10px;background:rgba(180,255,0,.05);border:1px solid rgba(180,255,0,.12);border-radius:4px;font-family:'Fira Code',monospace;font-size:9px;color:var(--pulse)">
+          // SEMANA: −3.220 kcal · ~0.46 kg teórico
+        </div>
+      </div>
+    </div>
+
+  </aside>
+</div>
+
+</body>
+</html>

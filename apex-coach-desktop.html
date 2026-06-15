@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>APEX — Coach IA Central</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@300;400;500;600&family=Fira+Code:wght@400;500&display=swap');
+
+:root {
+  --ink:      #07090D;
+  --deep:     #0A0F16;
+  --surface:  #0F161F;
+  --card:     #141C27;
+  --rim:      #1A2435;
+  --rim2:     #223040;
+  --electric: #00CCFF;
+  --pulse:    #B4FF00;
+  --ember:    #FF5C00;
+  --frost:    #4DAAFF;
+  --candy:    #FF3CAC;
+  --gold:     #FFC107;
+  --body:     #8BA0B8;
+  --soft:     #3A5068;
+  --head:     #E8F4FF;
+}
+
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--ink);color:var(--body);font-family:'Archivo',sans-serif;min-height:100vh;overflow:hidden;}
+
+body::before{
+  content:'';position:fixed;inset:0;
+  background:
+    radial-gradient(ellipse 80% 60% at 50% -10%,rgba(0,204,255,.08) 0%,transparent 60%),
+    radial-gradient(ellipse 40% 60% at 0% 60%,rgba(180,255,0,.04) 0%,transparent 50%),
+    radial-gradient(ellipse 50% 40% at 100% 80%,rgba(0,204,255,.04) 0%,transparent 50%);
+  pointer-events:none;z-index:0;
+}
+body::after{
+  content:'';position:fixed;inset:0;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.02) 2px,rgba(0,0,0,.02) 4px);
+  pointer-events:none;z-index:1000;
+}
+
+/* ── STRIPE ── */
+.stripe{position:fixed;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--electric),var(--pulse),var(--ember),var(--candy));z-index:300;}
+
+/* ── TOPNAV ── */
+.topnav{
+  position:fixed;top:3px;left:0;right:0;z-index:200;
+  height:52px;background:rgba(7,9,13,.97);
+  border-bottom:1px solid var(--rim);
+  display:flex;align-items:center;padding:0 24px;
+  backdrop-filter:blur(16px);
+}
+.nav-logo{font-family:'Archivo Black',sans-serif;font-size:20px;color:var(--head);letter-spacing:-1px;margin-right:48px;}
+.nav-logo em{color:var(--electric);font-style:normal;}
+.nav-tabs{display:flex;height:100%;flex:1;}
+.nav-tab{
+  padding:0 18px;height:100%;
+  display:flex;align-items:center;gap:7px;
+  font-family:'Fira Code',monospace;font-size:11px;font-weight:500;letter-spacing:.5px;text-transform:uppercase;
+  color:var(--soft);cursor:pointer;border-bottom:2px solid transparent;transition:all .18s;white-space:nowrap;
+}
+.nav-tab:hover{color:var(--body);}
+.nav-tab.active{color:var(--electric);border-bottom:2px solid var(--electric);background:rgba(0,204,255,.04);}
+.nav-tab .n{font-size:9px;opacity:.4;margin-right:1px;}
+.nav-right{display:flex;align-items:center;gap:10px;margin-left:auto;}
+.streak-chip{display:flex;align-items:center;gap:5px;padding:4px 10px;background:rgba(180,255,0,.07);border:1px solid rgba(180,255,0,.2);border-radius:3px;font-family:'Fira Code',monospace;font-size:10px;color:var(--pulse);letter-spacing:1px;}
+.xp-chip{display:flex;align-items:center;gap:5px;padding:4px 10px;background:rgba(0,204,255,.07);border:1px solid rgba(0,204,255,.2);border-radius:3px;font-family:'Fira Code',monospace;font-size:10px;color:var(--electric);letter-spacing:1px;}
+.avatar{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,rgba(0,204,255,.4),rgba(180,255,0,.3));border:2px solid rgba(0,204,255,.3);display:flex;align-items:center;justify-content:center;font-family:'Archivo Black',sans-serif;font-size:13px;color:var(--head);cursor:pointer;}
+
+/* ── ROOT LAYOUT: full-height 3-col ── */
+.layout{
+  position:fixed;
+  top:55px;left:0;right:0;bottom:0;
+  display:grid;
+  grid-template-columns:260px 1fr 300px;
+  z-index:1;
+}
+
+/* ── SCROLLBAR ── */
+::-webkit-scrollbar{width:3px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--rim2);border-radius:2px;}
+
+/* ════════════════════════════
+   LEFT — CONTEXT SIDEBAR
+════════════════════════════ */
+.left{
+  background:rgba(10,15,22,.99);
+  border-right:1px solid var(--rim);
+  display:flex;flex-direction:column;
+  overflow:hidden;
+}
+
+.left-top{
+  padding:16px 16px 0;
+  flex-shrink:0;
+}
+
+.panel-label{
+  font-family:'Fira Code',monospace;font-size:9px;letter-spacing:2.5px;text-transform:uppercase;
+  color:var(--soft);padding-bottom:10px;border-bottom:1px solid var(--rim);
+  display:flex;align-items:center;gap:8px;
+}
+.panel-label::before{content:'//';color:var(--rim2);}
+
+/* Context card — what AI knows */
+.ctx-card{
+  margin:12px 0 0;
+  background:linear-gradient(135deg,rgba(0,204,255,.06),rgba(180,255,0,.03));
+  border:1px solid rgba(0,204,255,.18);
+  border-radius:8px;overflow:hidden;
+  position:relative;
+}
+.ctx-card::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--electric),transparent);opacity:.5;}
+.ctx-head{
+  padding:10px 14px;
+  display:flex;align-items:center;justify-content:space-between;
+}
+.ctx-title{font-family:'Fira Code',monospace;font-size:9px;letter-spacing:2px;color:var(--electric);text-transform:uppercase;}
+.ctx-live{display:flex;align-items:center;gap:5px;font-family:'Fira Code',monospace;font-size:8px;color:var(--pulse);}
+.ctx-live-dot{width:5px;height:5px;border-radius:50%;background:var(--pulse);animation:lp 1.5s infinite;}
+@keyframes lp{0%,100%{box-shadow:0 0 0 0 rgba(180,255,0,.5)}50%{box-shadow:0 0 0 4px rgba(180,255,0,0)}}
+
+.ctx-body{padding:0 14px 12px;display:flex;flex-direction:column;gap:5px;}
+.ctx-row{
+  display:flex;align-items:baseline;justify-content:space-between;
+  padding:4px 0;border-bottom:1px solid rgba(255,255,255,.03);
+}
+.ctx-row:last-child{border-bottom:none;}
+.ctx-key{font-family:'Fira Code',monospace;font-size:9px;color:var(--soft);letter-spacing:.5px;}
+.ctx-val{font-family:'Fira Code',monospace;font-size:10px;color:var(--head);}
+.ctx-val.hi{color:var(--electric);}
+.ctx-val.pulse{color:var(--pulse);}
+.ctx-val.ember{color:var(--ember);}
+.ctx-val.gold{color:var(--gold);}
+
+/* Conversation history list */
+.conv-list{
+  flex:1;overflow-y:auto;padding:12px 12px 0;
+  display:flex;flex-direction:column;gap:4px;
+}
+
+.conv-item{
+  padding:10px 12px;border-radius:6px;
+  border:1px solid transparent;
+  cursor:pointer;transition:all .15s;
+  position:relative;
+}
+.conv-item:hover{background:rgba(255,255,255,.03);border-color:var(--rim);}
+.conv-item.active{background:rgba(0,204,255,.06);border-color:rgba(0,204,255,.2);}
+.conv-item.active .conv-title{color:var(--electric);}
+
+.conv-title{font-size:12px;font-weight:600;color:var(--body);margin-bottom:3px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.conv-preview{font-size:11px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.conv-meta{display:flex;align-items:center;justify-content:space-between;margin-top:4px;}
+.conv-date{font-family:'Fira Code',monospace;font-size:8px;color:var(--soft);}
+.conv-tag{font-family:'Fira Code',monospace;font-size:8px;padding:1px 5px;border-radius:2px;}
+.tag-nut{background:rgba(255,92,0,.1);color:var(--ember);border:1px solid rgba(255,92,0,.2);}
+.tag-trn{background:rgba(0,204,255,.1);color:var(--electric);border:1px solid rgba(0,204,255,.2);}
+.tag-rec{background:rgba(180,255,0,.1);color:var(--pulse);border:1px solid rgba(180,255,0,.2);}
+.tag-gen{background:rgba(255,255,255,.05);color:var(--body);border:1px solid var(--rim);}
+
+.new-conv-btn{
+  margin:10px 12px 12px;
+  padding:10px 14px;
+  background:rgba(0,204,255,.06);
+  border:1px dashed rgba(0,204,255,.2);
+  border-radius:6px;
+  font-family:'Fira Code',monospace;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;
+  color:rgba(0,204,255,.6);cursor:pointer;transition:all .18s;
+  text-align:center;flex-shrink:0;
+}
+.new-conv-btn:hover{background:rgba(0,204,255,.1);color:var(--electric);border-color:rgba(0,204,255,.4);}
+
+/* ════════════════════════════
+   CENTER — CHAT
+════════════════════════════ */
+.center{
+  display:flex;flex-direction:column;
+  background:var(--ink);
+  border-right:1px solid var(--rim);
+  overflow:hidden;
+  position:relative;
+}
+
+/* Chat header */
+.chat-header{
+  padding:14px 24px;
+  background:rgba(10,15,22,.98);
+  border-bottom:1px solid var(--rim);
+  display:flex;align-items:center;gap:14px;
+  flex-shrink:0;
+}
+.chat-header-icon{
+  width:40px;height:40px;border-radius:10px;flex-shrink:0;
+  background:linear-gradient(135deg,rgba(0,204,255,.15),rgba(180,255,0,.08));
+  border:1px solid rgba(0,204,255,.2);
+  display:flex;align-items:center;justify-content:center;font-size:18px;
+  position:relative;
+}
+.chat-header-icon::after{
+  content:'';position:absolute;bottom:-2px;right:-2px;
+  width:10px;height:10px;border-radius:50%;
+  background:var(--pulse);border:2px solid var(--ink);
+  animation:lp 1.5s infinite;
+}
+.chat-header-info{flex:1;}
+.chat-header-name{font-family:'Archivo Black',sans-serif;font-size:15px;color:var(--head);letter-spacing:-.5px;}
+.chat-header-sub{font-family:'Fira Code',monospace;font-size:9px;color:var(--soft);letter-spacing:1px;margin-top:2px;}
+.chat-header-sub em{color:var(--electric);font-style:normal;}
+
+.ctx-tokens{
+  display:flex;align-items:center;gap:6px;
+  padding:5px 10px;
+  background:rgba(0,204,255,.05);border:1px solid rgba(0,204,255,.12);border-radius:3px;
+  font-family:'Fira Code',monospace;font-size:9px;color:var(--soft);
+}
+.ctx-tokens strong{color:var(--electric);}
+
+/* Messages scroll area */
+.messages{
+  flex:1;overflow-y:auto;padding:24px;
+  display:flex;flex-direction:column;gap:16px;
+}
+
+/* Date divider */
+.date-divider{
+  display:flex;align-items:center;gap:12px;
+  font-family:'Fira Code',monospace;font-size:8px;color:var(--soft);letter-spacing:2px;text-transform:uppercase;
+}
+.date-divider::before,.date-divider::after{content:'';flex:1;height:1px;background:var(--rim);}
+
+/* Message rows */
+.msg{display:flex;gap:10px;align-items:flex-start;}
+.msg.user{flex-direction:row-reverse;}
+
+.msg-av{
+  width:30px;height:30px;border-radius:50%;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;font-size:13px;
+  margin-top:2px;
+}
+.av-ai{
+  background:linear-gradient(135deg,rgba(0,204,255,.2),rgba(180,255,0,.1));
+  border:1px solid rgba(0,204,255,.25);
+  font-size:14px;
+}
+.av-user{
+  background:linear-gradient(135deg,rgba(255,92,0,.2),rgba(255,60,172,.1));
+  border:1px solid rgba(255,92,0,.2);
+  font-family:'Archivo Black',sans-serif;font-size:12px;color:var(--head);
+}
+
+.bubble{
+  max-width:74%;padding:12px 16px;font-size:13.5px;line-height:1.68;
+  position:relative;
+}
+.bubble-ai{
+  background:var(--card);border:1px solid var(--rim);
+  border-radius:3px 10px 10px 10px;color:var(--body);
+}
+.bubble-user{
+  background:rgba(255,92,0,.08);border:1px solid rgba(255,92,0,.18);
+  border-radius:10px 3px 10px 10px;color:var(--head);
+}
+
+.bubble-ai strong{color:var(--head);}
+.bubble-ai .hi{color:var(--pulse);font-weight:600;}
+.bubble-ai .em{color:var(--electric);font-family:'Fira Code',monospace;font-size:12px;}
+.bubble-ai .warn{color:var(--gold);}
+.bubble-ai .good{color:var(--pulse);}
+
+/* Structured response cards inside bubbles */
+.resp-card{
+  margin-top:12px;
+  background:var(--surface);border:1px solid var(--rim2);border-radius:8px;overflow:hidden;
+}
+.resp-card-head{
+  padding:8px 14px;
+  background:rgba(255,255,255,.03);border-bottom:1px solid var(--rim);
+  font-family:'Fira Code',monospace;font-size:9px;letter-spacing:2px;text-transform:uppercase;
+  display:flex;align-items:center;justify-content:space-between;
+}
+.resp-card-body{padding:12px 14px;}
+
+/* Workout plan card */
+.plan-day{
+  display:flex;gap:10px;padding:8px 0;
+  border-bottom:1px solid rgba(255,255,255,.04);
+}
+.plan-day:last-child{border-bottom:none;}
+.plan-day-label{
+  font-family:'Fira Code',monospace;font-size:9px;letter-spacing:1px;text-transform:uppercase;
+  width:28px;color:var(--soft);flex-shrink:0;margin-top:1px;
+}
+.plan-day-name{font-size:12px;font-weight:600;color:var(--head);margin-bottom:3px;}
+.plan-day-exs{font-size:11px;color:var(--soft);}
+.plan-day.rest .plan-day-name{color:var(--soft);}
+.plan-day .badge-rest{
+  font-family:'Fira Code',monospace;font-size:8px;padding:1px 6px;
+  background:rgba(180,255,0,.08);border:1px solid rgba(180,255,0,.15);
+  color:var(--pulse);border-radius:2px;margin-top:2px;display:inline-block;
+}
+
+/* Save action row */
+.action-row{display:flex;gap:6px;margin-top:12px;}
+.act-btn{
+  padding:8px 14px;border-radius:3px;cursor:pointer;
+  font-family:'Fira Code',monospace;font-size:9px;letter-spacing:1.5px;text-transform:uppercase;
+  transition:all .18s;
+}
+.act-confirm{background:rgba(180,255,0,.1);border:1px solid rgba(180,255,0,.25);color:var(--pulse);}
+.act-confirm:hover{background:rgba(180,255,0,.18);}
+.act-edit{background:rgba(0,204,255,.06);border:1px solid rgba(0,204,255,.15);color:var(--electric);}
+.act-edit:hover{background:rgba(0,204,255,.12);}
+.act-dismiss{background:rgba(255,255,255,.03);border:1px solid var(--rim);color:var(--soft);}
+
+/* Insight card */
+.insight{
+  margin-top:12px;
+  background:linear-gradient(135deg,rgba(180,255,0,.05),rgba(0,204,255,.03));
+  border:1px solid rgba(180,255,0,.15);border-radius:8px;padding:12px 14px;
+}
+.insight-title{
+  font-family:'Fira Code',monospace;font-size:9px;letter-spacing:2px;color:var(--pulse);text-transform:uppercase;
+  margin-bottom:8px;display:flex;align-items:center;gap:6px;
+}
+.insight-row{display:flex;align-items:baseline;gap:10px;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.03);}
+.insight-row:last-child{border-bottom:none;}
+.insight-label{font-size:12px;color:var(--soft);flex:1;}
+.insight-val{font-family:'Fira Code',monospace;font-size:11px;color:var(--head);}
+.insight-delta{font-size:10px;padding:1px 5px;border-radius:2px;}
+.d-up{background:rgba(180,255,0,.1);color:var(--pulse);}
+.d-dn{background:rgba(255,92,0,.1);color:var(--ember);}
+
+/* Macro save card */
+.macro-save{
+  margin-top:12px;background:var(--surface);
+  border:1px solid rgba(255,92,0,.2);border-radius:8px;overflow:hidden;
+}
+.macro-save-head{
+  padding:8px 14px;background:rgba(255,92,0,.06);border-bottom:1px solid var(--rim);
+  font-family:'Fira Code',monospace;font-size:9px;letter-spacing:2px;color:var(--ember);text-transform:uppercase;
+  display:flex;align-items:center;justify-content:space-between;
+}
+.macro-save-head .discard{color:var(--soft);}
+.macro-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:12px 14px 10px;}
+.mg-cell{text-align:center;}
+.mg-val{font-family:'Archivo Black',sans-serif;font-size:18px;line-height:1;}
+.mg-lbl{font-family:'Fira Code',monospace;font-size:8px;color:var(--soft);letter-spacing:1px;margin-top:2px;text-transform:uppercase;}
+
+/* Typing */
+.typing{display:flex;align-items:center;gap:5px;padding:12px 16px;}
+.td{width:5px;height:5px;border-radius:50%;background:var(--electric);opacity:.4;animation:td 1.2s infinite;}
+.td:nth-child(2){animation-delay:.2s;}
+.td:nth-child(3){animation-delay:.4s;}
+@keyframes td{0%,80%,100%{transform:scale(.8);opacity:.3}40%{transform:scale(1.2);opacity:.9}}
+
+/* XP toast */
+.xp-toast{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:4px 10px;margin-top:8px;
+  background:rgba(180,255,0,.08);border:1px solid rgba(180,255,0,.2);border-radius:3px;
+  font-family:'Fira Code',monospace;font-size:10px;color:var(--pulse);letter-spacing:1px;
+}
+.xp-toast span{color:var(--soft);}
+
+/* ── INPUT ── */
+.input-area{
+  flex-shrink:0;
+  background:rgba(10,15,22,.98);
+  border-top:1px solid var(--rim);
+  padding:14px 24px 16px;
+}
+
+/* Quick actions */
+.quick-actions{
+  display:flex;gap:6px;margin-bottom:10px;overflow-x:auto;padding-bottom:2px;
+}
+.quick-actions::-webkit-scrollbar{display:none;}
+.qa{
+  display:flex;align-items:center;gap:5px;
+  padding:5px 12px;white-space:nowrap;
+  background:rgba(255,255,255,.03);border:1px solid var(--rim);border-radius:20px;
+  font-family:'Fira Code',monospace;font-size:9px;letter-spacing:.5px;color:var(--soft);
+  cursor:pointer;transition:all .15s;flex-shrink:0;
+}
+.qa:hover{background:rgba(0,204,255,.06);border-color:rgba(0,204,255,.2);color:var(--electric);}
+
+.input-row{display:flex;gap:8px;align-items:flex-end;}
+.chat-input{
+  flex:1;background:var(--surface);border:1px solid var(--rim2);border-radius:8px;
+  padding:11px 16px;font-family:'Archivo',sans-serif;font-size:13.5px;color:var(--head);
+  resize:none;line-height:1.5;min-height:46px;max-height:120px;transition:border-color .18s;
+}
+.chat-input:focus{outline:none;border-color:rgba(0,204,255,.35);box-shadow:0 0 0 3px rgba(0,204,255,.04);}
+.chat-input::placeholder{color:var(--soft);}
+
+.input-btns{display:flex;gap:6px;flex-direction:column;}
+.ibtn{
+  width:40px;height:40px;border-radius:6px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:16px;cursor:pointer;transition:all .18s;
+}
+.ibtn.photo{background:rgba(255,92,0,.1);border:1px solid rgba(255,92,0,.2);}
+.ibtn.photo:hover{background:rgba(255,92,0,.18);}
+.ibtn.send{background:linear-gradient(135deg,var(--electric),#0099cc);border:none;font-size:17px;}
+.ibtn.send:hover{transform:scale(1.05);box-shadow:0 4px 16px rgba(0,204,255,.3);}
+
+/* ════════════════════════════
+   RIGHT — LIVE DASHBOARD
+════════════════════════════ */
+.right{
+  background:rgba(10,15,22,.98);
+  display:flex;flex-direction:column;
+  overflow-y:auto;
+  padding:16px 14px;gap:16px;
+}
+
+/* Live context panel */
+.live-ctx{
+  background:var(--card);border:1px solid var(--rim);border-radius:10px;overflow:hidden;
+}
+.live-ctx-head{
+  padding:10px 14px;
+  background:linear-gradient(90deg,rgba(0,204,255,.07),transparent);
+  border-bottom:1px solid var(--rim);
+  display:flex;align-items:center;gap:8px;
+}
+.live-ctx-head .dot{width:6px;height:6px;border-radius:50%;background:var(--electric);animation:lp 1.5s infinite;}
+.live-ctx-title{font-family:'Fira Code',monospace;font-size:9px;letter-spacing:2px;color:var(--electric);text-transform:uppercase;}
+
+.live-grid{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--rim);}
+.live-cell{
+  background:var(--card);padding:10px 12px;
+  display:flex;flex-direction:column;gap:2px;
+}
+.lc-val{font-family:'Archivo Black',sans-serif;font-size:16px;line-height:1;letter-spacing:-1px;}
+.lc-lbl{font-family:'Fira Code',monospace;font-size:8px;color:var(--soft);letter-spacing:1px;text-transform:uppercase;}
+
+/* Attribute bars */
+.attr-list{display:flex;flex-direction:column;gap:8px;}
+.attr-row{}
+.attr-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;}
+.attr-name{font-family:'Fira Code',monospace;font-size:9px;letter-spacing:1.5px;text-transform:uppercase;color:var(--soft);}
+.attr-score{font-family:'Archivo Black',sans-serif;font-size:12px;color:var(--head);}
+.attr-bar{height:4px;background:rgba(255,255,255,.05);border-radius:1px;overflow:hidden;}
+.attr-fill{height:100%;border-radius:1px;transition:width 1s ease;}
+.af-str{background:linear-gradient(90deg,#c0392b,#e74c3c);}
+.af-crd{background:linear-gradient(90deg,#27ae60,var(--pulse));}
+.af-dis{background:linear-gradient(90deg,var(--electric),#0099cc);}
+.af-nut{background:linear-gradient(90deg,var(--ember),var(--gold));}
+.af-rec{background:linear-gradient(90deg,#8e44ad,var(--candy));}
+
+/* Today's log pills */
+.log-pills{display:flex;flex-direction:column;gap:4px;}
+.log-pill{
+  display:flex;align-items:center;gap:8px;
+  padding:7px 10px;background:rgba(255,255,255,.02);
+  border:1px solid transparent;border-radius:4px;
+  font-size:12px;cursor:pointer;transition:all .15s;
+}
+.log-pill:hover{background:rgba(0,204,255,.04);border-color:rgba(0,204,255,.1);}
+.log-pill-icon{font-size:14px;width:20px;text-align:center;flex-shrink:0;}
+.log-pill-text{flex:1;color:var(--body);}
+.log-pill-val{font-family:'Fira Code',monospace;font-size:10px;color:var(--soft);}
+.log-pill.done .log-pill-text{color:var(--head);}
+.log-pill.done .log-pill-val{color:var(--pulse);}
+.log-pill.pend .log-pill-val{color:var(--soft);}
+
+/* Streak / level */
+.identity-box{
+  background:linear-gradient(135deg,rgba(180,255,0,.05),rgba(0,204,255,.03));
+  border:1px solid rgba(180,255,0,.15);border-radius:8px;padding:12px 14px;
+}
+.id-row{display:flex;align-items:center;gap:10px;margin-bottom:8px;}
+.id-fire{font-size:24px;}
+.id-streak{font-family:'Archivo Black',sans-serif;font-size:28px;color:var(--pulse);line-height:1;letter-spacing:-1px;}
+.id-streak-lbl{font-family:'Fira Code',monospace;font-size:8px;color:var(--soft);letter-spacing:1.5px;text-transform:uppercase;}
+.xp-bar-wrap{margin-top:4px;}
+.xp-bar-meta{display:flex;justify-content:space-between;font-family:'Fira Code',monospace;font-size:8px;color:var(--soft);margin-bottom:4px;}
+.xp-bar-meta strong{color:var(--electric);}
+.xp-bar-track{height:5px;background:rgba(255,255,255,.05);border-radius:1px;overflow:hidden;}
+.xp-bar-fill{height:100%;background:linear-gradient(90deg,rgba(0,204,255,.5),var(--electric));border-radius:1px;position:relative;}
+.xp-bar-fill::after{content:'';position:absolute;right:0;top:0;bottom:0;width:3px;background:var(--electric);filter:blur(2px);}
+
+/* Animations */
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.left{animation:fadeUp .4s ease both;}
+.center{animation:fadeUp .4s .06s ease both;}
+.right{animation:fadeUp .4s .12s ease both;}
+.bubble{animation:fadeUp .22s ease both;}
+.msg:nth-child(2) .bubble{animation-delay:.04s;}
+.msg:nth-child(3) .bubble{animation-delay:.08s;}
+.msg:nth-child(4) .bubble{animation-delay:.12s;}
+.msg:nth-child(5) .bubble{animation-delay:.16s;}
+.msg:nth-child(6) .bubble{animation-delay:.20s;}
+.msg:nth-child(7) .bubble{animation-delay:.24s;}
+.msg:nth-child(8) .bubble{animation-delay:.28s;}
+</style>
+</head>
+<body>
+<script>(function(){if(/[?&]embed=1/.test(location.search))document.documentElement.classList.add('apex-embed');})();</script>
+<style>html.apex-embed,html.apex-embed body{height:auto!important;overflow:visible!important;background:var(--ink)!important}html.apex-embed .stripe,html.apex-embed .topnav{display:none!important}html.apex-embed .layout{position:relative!important;top:0!important;display:flex!important;flex-direction:column!important;min-height:0!important;grid-template-columns:1fr!important}html.apex-embed .left,html.apex-embed .center,html.apex-embed .right{border:none!important;overflow:visible!important;max-height:none!important;position:relative!important;top:auto!important}</style>
+
+<div class="stripe"></div>
+
+<nav class="topnav">
+  <div class="nav-logo">AP<em>EX</em></div>
+  <div class="nav-tabs">
+    <div class="nav-tab"><span class="n">01</span>Perfil</div>
+    <div class="nav-tab"><span class="n">02</span>Treino</div>
+    <div class="nav-tab"><span class="n">03</span>Nutrição</div>
+    <div class="nav-tab active"><span class="n">04</span>Coach IA</div>
+  </div>
+  <div class="nav-right">
+    <div class="streak-chip">🔥 18 dias</div>
+    <div class="xp-chip">⚡ 2.340 XP</div>
+    <div class="avatar">L</div>
+  </div>
+</nav>
+
+<div class="layout">
+
+  <!-- ══ LEFT ══ -->
+  <aside class="left">
+    <div class="left-top">
+      <div class="panel-label">Contexto Injetado na IA</div>
+
+      <div class="ctx-card">
+        <div class="ctx-head">
+          <span class="ctx-title">// System Prompt Ativo</span>
+          <span class="ctx-live"><div class="ctx-live-dot"></div>~820 tokens</span>
+        </div>
+        <div class="ctx-body">
+          <div class="ctx-row"><span class="ctx-key">Nome</span><span class="ctx-val hi">Lucas · 27a</span></div>
+          <div class="ctx-row"><span class="ctx-key">Peso / BF</span><span class="ctx-val">78 kg · <span class="ctx-val hi">14.2%</span></span></div>
+          <div class="ctx-row"><span class="ctx-key">Meta</span><span class="ctx-val ember">Recomp. corporal</span></div>
+          <div class="ctx-row"><span class="ctx-key">Streak</span><span class="ctx-val pulse">18 dias 🔥</span></div>
+          <div class="ctx-row"><span class="ctx-key">Nível</span><span class="ctx-val gold">GOLD · Lv.23</span></div>
+          <div class="ctx-row"><span class="ctx-key">Último treino</span><span class="ctx-val">Pull B · ontem</span></div>
+          <div class="ctx-row"><span class="ctx-key">Kcal hoje</span><span class="ctx-val">1.840 / 2.500</span></div>
+          <div class="ctx-row"><span class="ctx-key">Proteína hoje</span><span class="ctx-val hi">186 / 220g</span></div>
+          <div class="ctx-row"><span class="ctx-key">Sono ontem</span><span class="ctx-val">6.5h · energia 6/10</span></div>
+          <div class="ctx-row"><span class="ctx-key">Recovery score</span><span class="ctx-val ember">Moderada ⚠</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Conv history -->
+    <div class="conv-list">
+      <div style="font-family:'Fira Code',monospace;font-size:9px;letter-spacing:2px;color:var(--soft);text-transform:uppercase;padding:8px 4px 4px;display:flex;align-items:center;gap:6px;">
+        <span style="color:var(--rim2)">//</span> Conversas Anteriores
+      </div>
+
+      <div class="conv-item active">
+        <div class="conv-title">Análise da semana + plano</div>
+        <div class="conv-preview">Você treinou 4x, volume subiu 8%...</div>
+        <div class="conv-meta"><span class="conv-date">hoje · 09:14</span><span class="conv-tag tag-gen">geral</span></div>
+      </div>
+
+      <div class="conv-item">
+        <div class="conv-title">Registrar almoço — frango + arroz</div>
+        <div class="conv-preview">498 kcal · P52 C38 G11 · confirmado</div>
+        <div class="conv-meta"><span class="conv-date">hoje · 13:48</span><span class="conv-tag tag-nut">nutrição</span></div>
+      </div>
+
+      <div class="conv-item">
+        <div class="conv-title">Push A — sessão de treino</div>
+        <div class="conv-preview">Supino 102.5kg PR ✓ vol 3.275kg...</div>
+        <div class="conv-meta"><span class="conv-date">ontem · 07:32</span><span class="conv-tag tag-trn">treino</span></div>
+      </div>
+
+      <div class="conv-item">
+        <div class="conv-title">Sleep ruim · como compensar?</div>
+        <div class="conv-preview">6.5h · recomendo reduzir intensidade...</div>
+        <div class="conv-meta"><span class="conv-date">ontem · 22:10</span><span class="conv-tag tag-rec">recovery</span></div>
+      </div>
+
+      <div class="conv-item">
+        <div class="conv-title">Gerar dieta para 4 semanas</div>
+        <div class="conv-preview">Dieta gerada: 2.500 kcal · 220g prot...</div>
+        <div class="conv-meta"><span class="conv-date">seg · 08:00</span><span class="conv-tag tag-nut">nutrição</span></div>
+      </div>
+
+      <div class="conv-item">
+        <div class="conv-title">Dúvida: overtraining ou fadiga?</div>
+        <div class="conv-preview">Com base no seu recovery score...</div>
+        <div class="conv-meta"><span class="conv-date">dom · 19:20</span><span class="conv-tag tag-rec">recovery</span></div>
+      </div>
+    </div>
+
+    <div class="new-conv-btn">＋ Nova Conversa</div>
+  </aside>
+
+  <!-- ══ CENTER ══ -->
+  <main class="center">
+
+    <div class="chat-header">
+      <div class="chat-header-icon">🤖</div>
+      <div class="chat-header-info">
+        <div class="chat-header-name">APEX Coach</div>
+        <div class="chat-header-sub">Conectado · contexto de <em>30 dias</em> · atualiza painéis automaticamente</div>
+      </div>
+      <div class="ctx-tokens">ctx <strong>820</strong> / 4k tokens</div>
+    </div>
+
+    <div class="messages">
+
+      <div class="date-divider">hoje · 21 mai</div>
+
+      <!-- AI opens -->
+      <div class="msg">
+        <div class="msg-av av-ai">🤖</div>
+        <div class="bubble bubble-ai">
+          Bom dia, Lucas. Você está no dia <span class="hi">18 do streak</span> — dois dias para o badge <strong>"20 dias de fogo"</strong> 🔥<br><br>
+          Seu recovery ontem foi <span class="warn">moderado (6.5h de sono, energia 6/10)</span>. Se hoje for Push B, recomendo manter o volume mas <strong>não tentar PRs</strong> — o sistema nervoso ainda está recuperando do Pull B pesado de anteontem.<br><br>
+          O que você quer focar hoje?
+        </div>
+      </div>
+
+      <!-- User -->
+      <div class="msg user">
+        <div class="msg-av av-user">L</div>
+        <div class="bubble bubble-user">Me dá uma análise da minha semana inteira. Quero ver como tá evoluindo</div>
+      </div>
+
+      <!-- AI analysis -->
+      <div class="msg">
+        <div class="msg-av av-ai">🤖</div>
+        <div class="bubble bubble-ai">
+          Aqui está sua análise completa dos últimos 7 dias:
+
+          <div class="insight">
+            <div class="insight-title">📊 Análise da Semana — 14 a 21 Mai</div>
+            <div class="insight-row">
+              <span class="insight-label">Treinos realizados</span>
+              <span class="insight-val">4 / 5 planejados</span>
+              <span class="insight-delta d-up">+1 vs semana ant.</span>
+            </div>
+            <div class="insight-row">
+              <span class="insight-label">Volume total musculação</span>
+              <span class="insight-val">48.200 kg</span>
+              <span class="insight-delta d-up">▲ 8%</span>
+            </div>
+            <div class="insight-row">
+              <span class="insight-label">Déficit calórico médio</span>
+              <span class="insight-val">−460 kcal/dia</span>
+              <span class="insight-delta d-up">✓ dentro da meta</span>
+            </div>
+            <div class="insight-row">
+              <span class="insight-label">Média de proteína diária</span>
+              <span class="insight-val">198g / 220g</span>
+              <span class="insight-delta d-dn">▼ 90% — quase lá</span>
+            </div>
+            <div class="insight-row">
+              <span class="insight-label">Média de sono</span>
+              <span class="insight-val">6.9h</span>
+              <span class="insight-delta d-dn">⚠ meta: 7.5h</span>
+            </div>
+            <div class="insight-row">
+              <span class="insight-label">Hidratação média</span>
+              <span class="insight-val">2.4L / 3L</span>
+              <span class="insight-delta d-dn">▼ 80%</span>
+            </div>
+          </div>
+
+          <br><strong>Resumo:</strong> Sua progressão de força está <span class="good">excelente</span> — volume subiu 8% e você bateu PR no supino. O ponto de atenção é o <span class="warn">sono abaixo da meta</span>. Dormir menos de 7h impacta diretamente o GH noturno, o que reduz até 20% da síntese proteica. Você está comendo bem, treinando bem — mas perdendo ganho por dormir pouco.
+        </div>
+      </div>
+
+      <!-- User asks for plan -->
+      <div class="msg user">
+        <div class="msg-av av-user">L</div>
+        <div class="bubble bubble-user">Monta um plano de treino para as próximas 4 semanas focado em hipertrofia máxima</div>
+      </div>
+
+      <!-- AI generates plan -->
+      <div class="msg">
+        <div class="msg-av av-ai">🤖</div>
+        <div class="bubble bubble-ai">
+          Gerando plano personalizado com base no seu histórico, pontos fortes e grupos que precisam de atenção (ombros e posterior de coxa estão sub-treinados nas últimas 3 semanas):
+
+          <div class="resp-card">
+            <div class="resp-card-head">
+              <span style="color:var(--electric)">// PLANO HIPERTROFIA — 4 SEMANAS</span>
+              <span style="color:var(--soft)">push/pull/legs · 5x/semana</span>
+            </div>
+            <div class="resp-card-body">
+              <div class="plan-day">
+                <div class="plan-day-label" style="color:var(--electric)">SEG</div>
+                <div><div class="plan-day-name">Push A — Peito + Ombro + Tríceps</div><div class="plan-day-exs">Supino · Inclinado · Desenvolvimento · Elevações · Pulley</div></div>
+              </div>
+              <div class="plan-day">
+                <div class="plan-day-label" style="color:var(--pulse)">TER</div>
+                <div><div class="plan-day-name">Pull A — Costas + Bíceps</div><div class="plan-day-exs">Remada · Puxada · Rosca direta · Hammer · Face pull</div></div>
+              </div>
+              <div class="plan-day rest">
+                <div class="plan-day-label">QUA</div>
+                <div><div class="plan-day-name">Descanso ativo</div><div class="plan-day-exs"><span class="badge-rest">recovery</span></div></div>
+              </div>
+              <div class="plan-day">
+                <div class="plan-day-label" style="color:var(--candy)">QUI</div>
+                <div><div class="plan-day-name">Legs A — Quad + Glúteo</div><div class="plan-day-exs">Agachamento · Leg press · Cadeira · Afundo · Panturrilha</div></div>
+              </div>
+              <div class="plan-day">
+                <div class="plan-day-label" style="color:var(--ember)">SEX</div>
+                <div><div class="plan-day-name">Push B — Ombro foco ⚠ ponto fraco</div><div class="plan-day-exs">Arnold press · Elevação lateral · Paralelas · Cruzado · Tríceps testa</div></div>
+              </div>
+              <div class="plan-day rest">
+                <div class="plan-day-label">SAB</div>
+                <div><div class="plan-day-name">Descanso</div><div class="plan-day-exs"><span class="badge-rest">recovery</span></div></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="action-row">
+            <button class="act-btn act-confirm">✓ Salvar Plano +100 XP</button>
+            <button class="act-btn act-edit">✎ Ajustar</button>
+            <button class="act-btn act-dismiss">✕</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- User registers meal via chat -->
+      <div class="msg user">
+        <div class="msg-av av-user">L</div>
+        <div class="bubble bubble-user">Registra o café da manhã: 3 ovos mexidos, 60g de aveia com banana e whey</div>
+      </div>
+
+      <!-- AI registers -->
+      <div class="msg">
+        <div class="msg-av av-ai">🤖</div>
+        <div class="bubble bubble-ai">
+          Calculando...
+
+          <div class="macro-save">
+            <div class="macro-save-head">
+              <span>CAFÉ DA MANHÃ · 07:18</span>
+              <span class="discard">// sem foto · entrada manual</span>
+            </div>
+            <div class="macro-grid">
+              <div class="mg-cell"><div class="mg-val" style="color:var(--ember)">512</div><div class="mg-lbl">kcal</div></div>
+              <div class="mg-cell"><div class="mg-val" style="color:var(--electric)">48g</div><div class="mg-lbl">proteína</div></div>
+              <div class="mg-cell"><div class="mg-val" style="color:var(--pulse)">54g</div><div class="mg-lbl">carbs</div></div>
+              <div class="mg-cell"><div class="mg-val" style="color:var(--candy)">13g</div><div class="mg-lbl">gordura</div></div>
+            </div>
+            <div style="padding:0 14px 10px">
+              <div class="action-row" style="margin-top:0">
+                <button class="act-btn act-confirm">✓ Confirmar +30 XP</button>
+                <button class="act-btn act-edit">✎ Editar</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="xp-toast"><span>ao confirmar:</span> +30 XP · Nutrição atualizada · Painel sincronizado</div>
+        </div>
+      </div>
+
+      <!-- Typing -->
+      <div class="msg">
+        <div class="msg-av av-ai">🤖</div>
+        <div class="bubble bubble-ai" style="background:var(--surface);padding:8px 14px">
+          <div class="typing"><div class="td"></div><div class="td"></div><div class="td"></div></div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- INPUT -->
+    <div class="input-area">
+      <div class="quick-actions">
+        <div class="qa">📸 Foto de refeição</div>
+        <div class="qa">🏋️ Registrar treino</div>
+        <div class="qa">😴 Registrar sono</div>
+        <div class="qa">💧 Adicionar água</div>
+        <div class="qa">📊 Análise semanal</div>
+        <div class="qa">📋 Gerar dieta</div>
+        <div class="qa">⚡ Ver meu progresso</div>
+        <div class="qa">🎯 Revisar metas</div>
+      </div>
+      <div class="input-row">
+        <textarea class="chat-input" placeholder="Registre treinos, refeições, sono — ou pergunte qualquer coisa. O APEX conhece tudo sobre você." rows="1"></textarea>
+        <div class="input-btns">
+          <div class="ibtn photo" title="Enviar foto de refeição">📸</div>
+          <div class="ibtn send" title="Enviar">↑</div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- ══ RIGHT ══ -->
+  <aside class="right">
+
+    <!-- Live snapshot -->
+    <div class="panel-label">Snapshot ao Vivo</div>
+    <div class="live-ctx">
+      <div class="live-ctx-head">
+        <div class="dot"></div>
+        <div class="live-ctx-title">Dados de Hoje</div>
+      </div>
+      <div class="live-grid">
+        <div class="live-cell">
+          <div class="lc-val" style="color:var(--ember)">1.840</div>
+          <div class="lc-lbl">kcal consumidas</div>
+        </div>
+        <div class="live-cell">
+          <div class="lc-val" style="color:var(--pulse)">−660</div>
+          <div class="lc-lbl">déficit atual</div>
+        </div>
+        <div class="live-cell">
+          <div class="lc-val" style="color:var(--electric)">186g</div>
+          <div class="lc-lbl">proteína</div>
+        </div>
+        <div class="live-cell">
+          <div class="lc-val" style="color:var(--frost)">2.2L</div>
+          <div class="lc-lbl">hidratação</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Identity / streak -->
+    <div class="identity-box">
+      <div class="id-row">
+        <div class="id-fire">🔥</div>
+        <div>
+          <div class="id-streak">18</div>
+          <div class="id-streak-lbl">dias de streak</div>
+        </div>
+        <div style="margin-left:auto;text-align:right">
+          <div style="font-family:'Archivo Black',sans-serif;font-size:13px;color:var(--gold)">GOLD</div>
+          <div style="font-family:'Fira Code',monospace;font-size:8px;color:var(--soft)">NÍV. 23</div>
+        </div>
+      </div>
+      <div class="xp-bar-wrap">
+        <div class="xp-bar-meta"><span>XP <strong>2.340</strong></span><span>próximo nível: 3.000</span></div>
+        <div class="xp-bar-track"><div class="xp-bar-fill" style="width:78%"></div></div>
+      </div>
+    </div>
+
+    <!-- Attributes -->
+    <div>
+      <div class="panel-label">Atributos</div>
+      <div class="attr-list" style="margin-top:10px">
+        <div class="attr-row">
+          <div class="attr-head"><span class="attr-name">⚔ Força</span><span class="attr-score" style="color:#e74c3c">87</span></div>
+          <div class="attr-bar"><div class="attr-fill af-str" style="width:87%"></div></div>
+        </div>
+        <div class="attr-row">
+          <div class="attr-head"><span class="attr-name">🫀 Cardio</span><span class="attr-score" style="color:var(--pulse)">72</span></div>
+          <div class="attr-bar"><div class="attr-fill af-crd" style="width:72%"></div></div>
+        </div>
+        <div class="attr-row">
+          <div class="attr-head"><span class="attr-name">⚡ Disciplina</span><span class="attr-score" style="color:var(--electric)">91</span></div>
+          <div class="attr-bar"><div class="attr-fill af-dis" style="width:91%"></div></div>
+        </div>
+        <div class="attr-row">
+          <div class="attr-head"><span class="attr-name">🥗 Nutrição</span><span class="attr-score" style="color:var(--gold)">81</span></div>
+          <div class="attr-bar"><div class="attr-fill af-nut" style="width:81%"></div></div>
+        </div>
+        <div class="attr-row">
+          <div class="attr-head"><span class="attr-name">🌙 Recovery</span><span class="attr-score" style="color:var(--candy)">64</span></div>
+          <div class="attr-bar"><div class="attr-fill af-rec" style="width:64%"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Today's log -->
+    <div>
+      <div class="panel-label">Log de Hoje</div>
+      <div class="log-pills" style="margin-top:10px">
+        <div class="log-pill done">
+          <span class="log-pill-icon">🏋️</span>
+          <span class="log-pill-text">Push A registrado</span>
+          <span class="log-pill-val">+50 XP</span>
+        </div>
+        <div class="log-pill done">
+          <span class="log-pill-icon">🍽️</span>
+          <span class="log-pill-text">3 refeições salvas</span>
+          <span class="log-pill-val">+90 XP</span>
+        </div>
+        <div class="log-pill done">
+          <span class="log-pill-icon">💧</span>
+          <span class="log-pill-text">Água 2.2L / 3L</span>
+          <span class="log-pill-val">+10 XP</span>
+        </div>
+        <div class="log-pill done">
+          <span class="log-pill-icon">😴</span>
+          <span class="log-pill-text">Sono registrado: 6.5h</span>
+          <span class="log-pill-val">+20 XP</span>
+        </div>
+        <div class="log-pill pend" style="opacity:.5">
+          <span class="log-pill-icon">🥩</span>
+          <span class="log-pill-text">Bater meta de proteína</span>
+          <span class="log-pill-val">+30 XP</span>
+        </div>
+        <div class="log-pill pend" style="opacity:.5">
+          <span class="log-pill-icon">📉</span>
+          <span class="log-pill-text">Fechar déficit do dia</span>
+          <span class="log-pill-val">+30 XP</span>
+        </div>
+      </div>
+    </div>
+
+  </aside>
+</div>
+
+</body>
+</html>
