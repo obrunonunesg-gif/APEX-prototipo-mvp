@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>APEX — Assinatura</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@300;400;500;600&family=Fira+Code:wght@400;500&display=swap');
+
+:root{
+  --ink:#07090D; --deep:#0A0F16; --surface:#0F161F;
+  --card:#141C27; --rim:#1A2435; --rim2:#223040;
+  --electric:#00CCFF; --pulse:#B4FF00; --ember:#FF5C00;
+  --frost:#4DAAFF; --candy:#FF3CAC; --gold:#FFC107;
+  --body:#8BA0B8; --soft:#3A5068; --head:#E8F4FF;
+}
+
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{height:100%;overflow:hidden;}
+body{background:var(--ink);color:var(--body);font-family:'Archivo',sans-serif;display:flex;flex-direction:column;}
+
+body::before{
+  content:'';position:fixed;inset:0;
+  background:
+    radial-gradient(ellipse 70% 50% at 50% -10%,rgba(0,204,255,.09) 0%,transparent 55%),
+    radial-gradient(ellipse 40% 50% at 0% 70%,rgba(180,255,0,.05) 0%,transparent 50%),
+    radial-gradient(ellipse 40% 50% at 100% 70%,rgba(255,92,0,.04) 0%,transparent 50%);
+  pointer-events:none;z-index:0;
+}
+body::after{
+  content:'';position:fixed;inset:0;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.02) 2px,rgba(0,0,0,.02) 4px);
+  pointer-events:none;z-index:999;
+}
+
+/* STRIPE */
+.stripe{position:fixed;top:0;left:0;right:0;height:3px;z-index:300;background:linear-gradient(90deg,var(--electric),var(--pulse),var(--ember),var(--candy));}
+
+/* TOPNAV */
+.topnav{
+  flex-shrink:0;margin-top:3px;
+  height:52px;background:rgba(7,9,13,.97);
+  border-bottom:1px solid var(--rim);
+  display:flex;align-items:center;padding:0 24px;
+  backdrop-filter:blur(16px);position:relative;z-index:100;
+}
+.nav-logo{font-family:'Archivo Black',sans-serif;font-size:20px;color:var(--head);letter-spacing:-1px;margin-right:auto;}
+.nav-logo em{color:var(--electric);font-style:normal;}
+.nav-back{
+  display:flex;align-items:center;gap:7px;
+  font-family:'Fira Code',monospace;font-size:10px;letter-spacing:1px;
+  color:var(--soft);cursor:pointer;transition:color .18s;
+  padding:6px 12px;background:rgba(255,255,255,.03);
+  border:1px solid var(--rim);border-radius:3px;
+}
+.nav-back:hover{color:var(--body);border-color:var(--rim2);}
+
+/* SCROLL ROOT */
+.page{flex:1;overflow-y:auto;position:relative;z-index:1;}
+::-webkit-scrollbar{width:3px;}
+::-webkit-scrollbar-thumb{background:var(--rim2);}
+
+/* ── PAYWALL TRIGGER CONTEXT (top) ── */
+.trigger-banner{
+  background:rgba(255,92,0,.06);
+  border-bottom:1px solid rgba(255,92,0,.18);
+  padding:10px 24px;
+  display:flex;align-items:center;gap:12px;
+}
+.trigger-icon{font-size:18px;}
+.trigger-text{font-size:13px;color:var(--body);}
+.trigger-text strong{color:var(--head);}
+.trigger-feature{
+  font-family:'Fira Code',monospace;font-size:9px;
+  padding:3px 9px;background:rgba(255,92,0,.1);
+  border:1px solid rgba(255,92,0,.2);border-radius:2px;color:var(--ember);
+  letter-spacing:1px;text-transform:uppercase;
+}
+
+/* ── HERO ── */
+.hero{
+  padding:52px 24px 36px;
+  text-align:center;
+  position:relative;
+}
+.hero-eyebrow{
+  font-family:'Fira Code',monospace;font-size:9px;letter-spacing:3px;
+  text-transform:uppercase;color:var(--electric);
+  margin-bottom:14px;display:flex;align-items:center;justify-content:center;gap:10px;
+}
+.hero-eyebrow::before,.hero-eyebrow::after{content:'//';color:rgba(0,204,255,.3);}
+.hero-title{
+  font-family:'Archivo Black',sans-serif;
+  font-size:clamp(36px,6vw,56px);color:var(--head);
+  letter-spacing:-2px;line-height:.95;margin-bottom:12px;
+}
+.hero-title em{color:var(--pulse);font-style:normal;}
+.hero-sub{font-size:15px;color:var(--body);max-width:520px;margin:0 auto 28px;line-height:1.65;}
+
+/* Urgency badge */
+.urgency{
+  display:inline-flex;align-items:center;gap:8px;
+  padding:7px 16px;
+  background:rgba(255,60,172,.07);border:1px solid rgba(255,60,172,.2);
+  border-radius:3px;
+  font-family:'Fira Code',monospace;font-size:10px;letter-spacing:1.5px;
+  color:var(--candy);text-transform:uppercase;
+}
+.urgency .dot{width:6px;height:6px;border-radius:50%;background:var(--candy);animation:u 1.5s infinite;}
+@keyframes u{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* ── BILLING TOGGLE ── */
+.billing-toggle{
+  display:flex;align-items:center;justify-content:center;gap:14px;
+  margin:28px 0 36px;
+}
+.toggle-wrap{
+  width:52px;height:28px;border-radius:14px;
+  background:rgba(255,255,255,.05);border:1px solid var(--rim2);
+  position:relative;cursor:pointer;transition:background .2s;
+}
+.toggle-wrap.annual{background:rgba(180,255,0,.15);border-color:rgba(180,255,0,.3);}
+.toggle-knob{
+  position:absolute;top:3px;left:3px;
+  width:20px;height:20px;border-radius:50%;
+  background:var(--soft);transition:all .25s;
+}
+.toggle-wrap.annual .toggle-knob{left:27px;background:var(--pulse);}
+.toggle-label{font-family:'Fira Code',monospace;font-size:11px;letter-spacing:1px;color:var(--soft);cursor:pointer;}
+.toggle-label.active{color:var(--head);}
+.discount-pill{
+  font-family:'Fira Code',monospace;font-size:9px;letter-spacing:1px;
+  padding:2px 8px;background:rgba(180,255,0,.1);
+  border:1px solid rgba(180,255,0,.22);border-radius:10px;color:var(--pulse);
+}
+
+/* ── PLANS GRID ── */
+.plans-wrap{padding:0 24px 16px;max-width:1100px;margin:0 auto;}
+.plans-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;}
+
+/* Plan card */
+.plan-card{
+  background:var(--card);border:1px solid var(--rim);
+  border-radius:14px;overflow:hidden;
+  position:relative;transition:transform .2s,border-color .2s;
+  cursor:pointer;
+}
+.plan-card:hover{transform:translateY(-4px);}
+.plan-card.selected{border-color:var(--c,var(--electric));}
+
+/* Accent line */
+.plan-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--c,transparent);}
+
+/* Popular badge */
+.popular-badge{
+  position:absolute;top:14px;right:14px;
+  font-family:'Fira Code',monospace;font-size:8px;letter-spacing:1.5px;text-transform:uppercase;
+  padding:3px 8px;border-radius:2px;
+}
+
+.plan-head{padding:22px 20px 16px;}
+.plan-icon{font-size:26px;margin-bottom:10px;display:block;}
+.plan-name{font-family:'Archivo Black',sans-serif;font-size:15px;color:var(--head);letter-spacing:-.5px;margin-bottom:4px;}
+.plan-target{font-family:'Fira Code',monospace;font-size:9px;letter-spacing:1px;text-transform:uppercase;color:var(--soft);}
+
+.plan-price-wrap{padding:0 20px 16px;border-bottom:1px solid var(--rim);}
+.plan-price{
+  display:flex;align-items:baseline;gap:4px;margin-bottom:4px;
+}
+.plan-currency{font-family:'Fira Code',monospace;font-size:12px;color:var(--soft);}
+.plan-amount{font-family:'Archivo Black',sans-serif;font-size:40px;color:var(--head);letter-spacing:-2px;line-height:1;}
+.plan-period{font-family:'Fira Code',monospace;font-size:10px;color:var(--soft);}
+.plan-annual-note{font-family:'Fira Code',monospace;font-size:9px;color:var(--soft);margin-top:3px;}
+.plan-annual-note.savings{color:var(--pulse);}
+.plan-original{font-family:'Fira Code',monospace;font-size:10px;color:var(--soft);text-decoration:line-through;margin-right:4px;}
+
+.plan-features{padding:14px 20px 18px;display:flex;flex-direction:column;gap:7px;}
+.feat-row{display:flex;align-items:flex-start;gap:9px;font-size:12px;color:var(--body);line-height:1.45;}
+.feat-row .ic{flex-shrink:0;font-size:11px;margin-top:2px;}
+.feat-row.locked{opacity:.35;}
+.feat-row.locked .ic::before{content:'🔒';}
+
+.plan-cta{padding:0 20px 20px;}
+.cta-btn{
+  width:100%;padding:12px;border-radius:6px;
+  font-family:'Archivo Black',sans-serif;font-size:13px;letter-spacing:-.5px;
+  cursor:pointer;transition:all .2s;
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  border:none;position:relative;overflow:hidden;
+}
+.cta-btn::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,.12),transparent);opacity:0;transition:opacity .18s;}
+.cta-btn:hover::before{opacity:1;}
+.cta-btn:hover{transform:translateY(-1px);}
+
+/* Plan-specific colors */
+.plan-free{--c:var(--rim2);}
+.plan-free .plan-amount{color:var(--body);}
+.plan-free .cta-btn{background:rgba(255,255,255,.06);color:var(--body);border:1px solid var(--rim2);}
+
+.plan-premium{--c:var(--electric);}
+.plan-premium .plan-amount{color:var(--electric);}
+.plan-premium .cta-btn{background:var(--electric);color:var(--ink);box-shadow:0 6px 24px rgba(0,204,255,.25);}
+.plan-premium .cta-btn:hover{box-shadow:0 8px 32px rgba(0,204,255,.4);}
+.plan-premium .popular-badge{background:rgba(0,204,255,.1);border:1px solid rgba(0,204,255,.25);color:var(--electric);}
+
+.plan-elite{--c:var(--pulse);}
+.plan-elite .plan-amount{color:var(--pulse);}
+.plan-elite .cta-btn{background:var(--pulse);color:var(--ink);box-shadow:0 6px 24px rgba(180,255,0,.2);}
+.plan-elite .cta-btn:hover{box-shadow:0 8px 32px rgba(180,255,0,.35);}
+
+.plan-founder{--c:var(--gold);}
+.plan-founder .plan-amount{color:var(--gold);}
+.plan-founder .cta-btn{background:linear-gradient(135deg,var(--gold),#e6a800);color:var(--ink);box-shadow:0 6px 24px rgba(255,193,7,.2);}
+.plan-founder .cta-btn:hover{box-shadow:0 8px 32px rgba(255,193,7,.35);}
+.plan-founder .popular-badge{background:rgba(255,193,7,.1);border:1px solid rgba(255,193,7,.25);color:var(--gold);}
+
+/* Selected state */
+.plan-card.selected{box-shadow:0 0 0 1px var(--c),0 16px 40px rgba(0,0,0,.4);}
+
+/* ── PAYMENT MODAL ── */
+.payment-overlay{
+  position:fixed;inset:0;z-index:500;
+  background:rgba(7,9,13,.85);backdrop-filter:blur(12px);
+  display:flex;align-items:center;justify-content:center;
+  padding:20px;
+  animation:fadeIn .25s ease;
+}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.payment-modal{
+  width:100%;max-width:480px;
+  background:var(--deep);border:1px solid rgba(0,204,255,.18);
+  border-radius:16px;overflow:hidden;position:relative;
+  animation:slideUp .3s cubic-bezier(.22,1,.36,1);
+}
+@keyframes slideUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+.payment-modal::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--electric),var(--pulse));}
+
+.pm-head{
+  padding:24px 24px 18px;
+  background:linear-gradient(135deg,rgba(0,204,255,.06),rgba(180,255,0,.03));
+  border-bottom:1px solid var(--rim);
+  display:flex;align-items:flex-start;justify-content:space-between;
+}
+.pm-plan-info{}
+.pm-eyebrow{font-family:'Fira Code',monospace;font-size:9px;letter-spacing:2px;color:var(--electric);text-transform:uppercase;margin-bottom:6px;}
+.pm-plan-name{font-family:'Archivo Black',sans-serif;font-size:20px;color:var(--head);letter-spacing:-1px;margin-bottom:3px;}
+.pm-price-line{font-family:'Fira Code',monospace;font-size:11px;color:var(--soft);}
+.pm-price-line strong{color:var(--pulse);}
+.pm-close{
+  width:28px;height:28px;border-radius:50%;
+  background:rgba(255,255,255,.05);border:1px solid var(--rim);
+  display:flex;align-items:center;justify-content:center;
+  font-size:12px;color:var(--soft);cursor:pointer;flex-shrink:0;
+  transition:all .15s;margin-top:-4px;
+}
+.pm-close:hover{background:rgba(255,255,255,.1);color:var(--head);}
+
+.pm-body{padding:20px 24px;display:flex;flex-direction:column;gap:16px;}
+
+/* Payment method tabs */
+.pm-methods{display:flex;gap:6px;}
+.pm-method{
+  flex:1;padding:10px 8px;
+  background:rgba(255,255,255,.03);border:1px solid var(--rim);
+  border-radius:6px;cursor:pointer;transition:all .15s;
+  text-align:center;
+}
+.pm-method:hover{border-color:var(--rim2);}
+.pm-method.active{background:rgba(0,204,255,.08);border-color:rgba(0,204,255,.25);}
+.pm-method.active .pm-method-label{color:var(--electric);}
+.pm-method-icon{font-size:18px;margin-bottom:4px;}
+.pm-method-label{font-family:'Fira Code',monospace;font-size:9px;letter-spacing:1px;text-transform:uppercase;color:var(--soft);}
+
+/* Card form */
+.pm-form{display:flex;flex-direction:column;gap:10px;}
+.form-row{display:flex;gap:8px;}
+.form-group{flex:1;display:flex;flex-direction:column;gap:5px;}
+.form-label{font-family:'Fira Code',monospace;font-size:8px;letter-spacing:2px;text-transform:uppercase;color:var(--soft);}
+.form-input{
+  background:var(--surface);border:1px solid var(--rim2);
+  border-radius:5px;padding:11px 13px;
+  font-family:'Fira Code',monospace;font-size:13px;color:var(--head);
+  outline:none;transition:border-color .15s;
+}
+.form-input:focus{border-color:rgba(0,204,255,.35);box-shadow:0 0 0 2px rgba(0,204,255,.05);}
+.form-input::placeholder{color:var(--soft);font-size:12px;}
+
+/* PIX block */
+.pix-block{
+  background:var(--surface);border:1px solid var(--rim);
+  border-radius:8px;padding:18px;text-align:center;
+}
+.pix-qr{
+  width:120px;height:120px;margin:0 auto 12px;
+  background:var(--card);border:1px solid var(--rim2);border-radius:6px;
+  display:flex;align-items:center;justify-content:center;font-size:10px;
+  color:var(--soft);font-family:'Fira Code',monospace;
+  position:relative;overflow:hidden;
+}
+.pix-qr-inner{
+  width:88px;height:88px;
+  background:repeating-conic-gradient(var(--rim2) 0% 25%,transparent 0% 50%) 0 0 / 8px 8px;
+  opacity:.4;border-radius:3px;
+}
+.pix-note{font-family:'Fira Code',monospace;font-size:9px;color:var(--soft);letter-spacing:1px;text-transform:uppercase;margin-bottom:6px;}
+.pix-amount{font-family:'Archivo Black',sans-serif;font-size:24px;color:var(--head);letter-spacing:-1px;}
+.pix-key{
+  margin-top:10px;padding:8px 12px;
+  background:rgba(255,255,255,.03);border:1px solid var(--rim);border-radius:4px;
+  font-family:'Fira Code',monospace;font-size:10px;color:var(--electric);
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+}
+.pix-copy{font-size:9px;letter-spacing:1px;color:var(--soft);cursor:pointer;transition:color .15s;}
+.pix-copy:hover{color:var(--electric);}
+
+/* Order summary */
+.pm-summary{
+  background:rgba(180,255,0,.04);border:1px solid rgba(180,255,0,.12);
+  border-radius:7px;padding:13px 15px;
+}
+.pm-summary-row{display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px;}
+.pm-summary-row:last-child{margin-bottom:0;padding-top:7px;border-top:1px solid rgba(255,255,255,.06);font-size:13px;}
+.pm-summary-row .lbl{color:var(--soft);}
+.pm-summary-row .val{font-family:'Fira Code',monospace;color:var(--body);}
+.pm-summary-row.total .lbl{color:var(--head);font-weight:600;}
+.pm-summary-row.total .val{color:var(--pulse);font-family:'Archivo Black',sans-serif;font-size:16px;letter-spacing:-.5px;}
+
+.pm-cta{
+  width:100%;padding:14px;border:none;border-radius:7px;
+  font-family:'Archivo Black',sans-serif;font-size:14px;letter-spacing:-.5px;
+  background:var(--electric);color:var(--ink);cursor:pointer;
+  transition:all .2s;display:flex;align-items:center;justify-content:center;gap:8px;
+}
+.pm-cta:hover{transform:translateY(-2px);box-shadow:0 8px 28px rgba(0,204,255,.35);}
+
+.pm-guarantee{
+  display:flex;align-items:center;gap:8px;
+  padding:10px 12px;background:rgba(255,255,255,.02);border:1px solid var(--rim);border-radius:5px;
+  font-family:'Fira Code',monospace;font-size:9px;color:var(--soft);letter-spacing:.5px;
+}
+.pm-guarantee .ic{font-size:14px;flex-shrink:0;}
+
+/* ── SOCIAL PROOF STRIP ── */
+.social-strip{
+  padding:28px 24px 0;max-width:1100px;margin:0 auto;
+}
+.social-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;}
+.social-card{
+  background:var(--card);border:1px solid var(--rim);border-radius:8px;
+  padding:14px 16px;position:relative;
+}
+.stars{font-size:12px;letter-spacing:1px;margin-bottom:7px;color:var(--gold);}
+.review-text{font-size:12px;color:var(--body);line-height:1.55;margin-bottom:8px;}
+.reviewer{display:flex;align-items:center;gap:8px;}
+.reviewer-av{
+  width:26px;height:26px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-family:'Archivo Black',sans-serif;font-size:11px;color:var(--ink);flex-shrink:0;
+}
+.reviewer-name{font-family:'Fira Code',monospace;font-size:9px;color:var(--soft);letter-spacing:.5px;}
+.reviewer-plan{font-size:8px;}
+
+/* ── COMPARISON TABLE ── */
+.comparison-wrap{padding:32px 24px 0;max-width:1100px;margin:0 auto;}
+.comp-label-top{
+  font-family:'Fira Code',monospace;font-size:9px;letter-spacing:2.5px;text-transform:uppercase;
+  color:var(--soft);margin-bottom:14px;display:flex;align-items:center;gap:8px;
+}
+.comp-label-top::before{content:'//';color:var(--rim2);}
+.comp-table{width:100%;border-collapse:collapse;}
+.comp-table th{
+  padding:10px 16px;font-family:'Fira Code',monospace;font-size:10px;
+  letter-spacing:1.5px;text-transform:uppercase;color:var(--soft);
+  border-bottom:1px solid var(--rim);text-align:center;
+}
+.comp-table th:first-child{text-align:left;}
+.comp-table th.th-premium{color:var(--electric);}
+.comp-table th.th-elite{color:var(--pulse);}
+.comp-table th.th-founder{color:var(--gold);}
+.comp-table td{
+  padding:9px 16px;font-size:12px;color:var(--body);
+  border-bottom:1px solid rgba(255,255,255,.03);text-align:center;
+}
+.comp-table td:first-child{text-align:left;color:var(--body);}
+.comp-table tr:last-child td{border-bottom:none;}
+.comp-table tr:hover td{background:rgba(255,255,255,.015);}
+.c-yes{color:var(--pulse);font-size:15px;}
+.c-no{color:var(--rim2);font-size:15px;}
+.c-lim{font-family:'Fira Code',monospace;font-size:10px;color:var(--gold);}
+.c-na{font-family:'Fira Code',monospace;font-size:10px;color:var(--soft);}
+
+/* FAQ */
+.faq-wrap{padding:28px 24px 40px;max-width:700px;margin:0 auto;}
+.faq-item{border-bottom:1px solid var(--rim);padding:16px 0;cursor:pointer;}
+.faq-item:last-child{border-bottom:none;}
+.faq-q{display:flex;align-items:center;justify-content:space-between;font-size:14px;font-weight:600;color:var(--head);margin-bottom:0;transition:color .15s;}
+.faq-q:hover{color:var(--electric);}
+.faq-a{font-size:13px;color:var(--body);line-height:1.65;margin-top:10px;display:none;}
+.faq-item.open .faq-a{display:block;}
+.faq-item.open .faq-q{color:var(--electric);}
+.faq-arrow{font-size:12px;color:var(--soft);transition:transform .2s;flex-shrink:0;}
+.faq-item.open .faq-arrow{transform:rotate(180deg);}
+
+/* ANIMS */
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.plans-grid .plan-card{animation:fadeUp .35s ease both;}
+.plan-card:nth-child(2){animation-delay:.06s;}
+.plan-card:nth-child(3){animation-delay:.12s;}
+.plan-card:nth-child(4){animation-delay:.18s;}
+</style>
+</head>
+<body>
+
+<div class="stripe"></div>
+
+<nav class="topnav">
+  <div class="nav-logo">AP<em>EX</em></div>
+  <div class="nav-back" onclick="window.history.back()">← Voltar ao app</div>
+</nav>
+
+<!-- PAYWALL TRIGGER CONTEXT -->
+<div class="trigger-banner">
+  <div class="trigger-icon">📸</div>
+  <div class="trigger-text">Você tentou usar <strong>Foto de Refeição → IA</strong>. Este recurso está disponível a partir do plano Premium.</div>
+  <div class="trigger-feature">Premium+</div>
+</div>
+
+<div class="page">
+
+  <!-- HERO -->
+  <div class="hero">
+    <div class="hero-eyebrow">Escolha seu plano</div>
+    <div class="hero-title">Destrave o<br><em>APEX completo</em></div>
+    <div class="hero-sub">Coach IA que conhece cada treino, refeição e noite de sono seu. Resultados que falam mais alto que qualquer planilha.</div>
+    <div class="urgency">
+      <div class="dot"></div>
+      <span>Plano Fundador — apenas <strong style="color:var(--head)">312</strong> vagas restantes</span>
+    </div>
+  </div>
+
+  <!-- BILLING TOGGLE -->
+  <div class="billing-toggle">
+    <div class="toggle-label active" id="lblMonthly" onclick="setBilling('monthly')">Mensal</div>
+    <div class="toggle-wrap" id="toggleWrap" onclick="toggleBilling()">
+      <div class="toggle-knob"></div>
+    </div>
+    <div class="toggle-label" id="lblAnnual" onclick="setBilling('annual')">Anual</div>
+    <div class="discount-pill">−2 meses grátis</div>
+  </div>
+
+  <!-- PLANS -->
+  <div class="plans-wrap">
+    <div class="plans-grid">
+
+      <!-- FREE -->
+      <div class="plan-card plan-free" id="card-free" onclick="selectPlan('free')">
+        <div class="plan-head">
+          <span class="plan-icon">🔓</span>
+          <div class="plan-name">Free</div>
+          <div class="plan-target">Para começar</div>
+        </div>
+        <div class="plan-price-wrap">
+          <div class="plan-price">
+            <span class="plan-currency">R$</span>
+            <span class="plan-amount" style="color:var(--soft)">0</span>
+          </div>
+          <div class="plan-annual-note">para sempre</div>
+        </div>
+        <div class="plan-features">
+          <div class="feat-row"><span class="ic">✓</span>Log de treinos e histórico</div>
+          <div class="feat-row"><span class="ic">✓</span>Perfil RPG + nível + XP</div>
+          <div class="feat-row"><span class="ic">✓</span>Macros manuais</div>
+          <div class="feat-row"><span class="ic">✓</span>Daily check-in</div>
+          <div class="feat-row locked"><span class="ic"></span>5 chats de IA por mês</div>
+          <div class="feat-row locked"><span class="ic"></span>Foto de refeição</div>
+          <div class="feat-row locked"><span class="ic"></span>Análise de progressão</div>
+        </div>
+        <div class="plan-cta">
+          <button class="cta-btn">Plano atual</button>
+        </div>
+      </div>
+
+      <!-- PREMIUM -->
+      <div class="plan-card plan-premium selected" id="card-premium" onclick="selectPlan('premium')">
+        <div class="popular-badge">⚡ Popular</div>
+        <div class="plan-head">
+          <span class="plan-icon">🏆</span>
+          <div class="plan-name">Premium</div>
+          <div class="plan-target">Para a maioria</div>
+        </div>
+        <div class="plan-price-wrap">
+          <div class="plan-price">
+            <span class="plan-currency">R$</span>
+            <span class="plan-amount" id="price-premium">29</span>
+            <span class="plan-period">/mês</span>
+          </div>
+          <div class="plan-annual-note" id="note-premium">cobrado mensalmente</div>
+        </div>
+        <div class="plan-features">
+          <div class="feat-row"><span class="ic">✓</span>Tudo do Free</div>
+          <div class="feat-row"><span class="ic" style="color:var(--electric)">✓</span><strong style="color:var(--head)">Chat IA ilimitado</strong></div>
+          <div class="feat-row"><span class="ic" style="color:var(--electric)">✓</span><strong style="color:var(--head)">Foto de refeição → macros</strong></div>
+          <div class="feat-row"><span class="ic" style="color:var(--electric)">✓</span>Projeções de corpo</div>
+          <div class="feat-row"><span class="ic" style="color:var(--electric)">✓</span>Analytics avançados</div>
+          <div class="feat-row"><span class="ic" style="color:var(--electric)">✓</span>Histórico ilimitado</div>
+          <div class="feat-row locked"><span class="ic"></span>Análise IA da foto corporal</div>
+        </div>
+        <div class="plan-cta">
+          <button class="cta-btn" onclick="openPayment('premium',event)">Assinar Premium →</button>
+        </div>
+      </div>
+
+      <!-- ELITE -->
+      <div class="plan-card plan-elite" id="card-elite" onclick="selectPlan('elite')">
+        <div class="plan-head">
+          <span class="plan-icon">⚡</span>
+          <div class="plan-name">Elite</div>
+          <div class="plan-target">Power users</div>
+        </div>
+        <div class="plan-price-wrap">
+          <div class="plan-price">
+            <span class="plan-currency">R$</span>
+            <span class="plan-amount" id="price-elite">49</span>
+            <span class="plan-period">/mês</span>
+          </div>
+          <div class="plan-annual-note" id="note-elite">cobrado mensalmente</div>
+        </div>
+        <div class="plan-features">
+          <div class="feat-row"><span class="ic">✓</span>Tudo do Premium</div>
+          <div class="feat-row"><span class="ic" style="color:var(--pulse)">✓</span><strong style="color:var(--head)">Foto corporal → BF% via IA</strong></div>
+          <div class="feat-row"><span class="ic" style="color:var(--pulse)">✓</span>Badge exclusivo Elite</div>
+          <div class="feat-row"><span class="ic" style="color:var(--pulse)">✓</span>Plano de treino gerado por IA</div>
+          <div class="feat-row"><span class="ic" style="color:var(--pulse)">✓</span>Dieta personalizada por IA</div>
+          <div class="feat-row"><span class="ic" style="color:var(--pulse)">✓</span>Análise de overtraining</div>
+          <div class="feat-row"><span class="ic" style="color:var(--pulse)">✓</span>Suporte prioritário</div>
+        </div>
+        <div class="plan-cta">
+          <button class="cta-btn" onclick="openPayment('elite',event)">Assinar Elite →</button>
+        </div>
+      </div>
+
+      <!-- FOUNDER -->
+      <div class="plan-card plan-founder" id="card-founder" onclick="selectPlan('founder')">
+        <div class="popular-badge" style="background:rgba(255,193,7,.1);border:1px solid rgba(255,193,7,.25);color:var(--gold)">👑 Exclusivo</div>
+        <div class="plan-head">
+          <span class="plan-icon">👑</span>
+          <div class="plan-name">Fundador</div>
+          <div class="plan-target">Primeiros 500 users</div>
+        </div>
+        <div class="plan-price-wrap">
+          <div class="plan-price">
+            <span class="plan-currency">R$</span>
+            <span class="plan-amount">19</span>
+            <span class="plan-period">/mês</span>
+          </div>
+          <div class="plan-annual-note" style="display:flex;align-items:center;gap:6px">
+            <span class="plan-original">R$29/mês</span>
+            <span style="color:var(--gold);font-family:'Fira Code',monospace;font-size:9px">35% OFF ♾</span>
+          </div>
+        </div>
+        <div class="plan-features">
+          <div class="feat-row"><span class="ic">✓</span>Tudo do Premium</div>
+          <div class="feat-row"><span class="ic" style="color:var(--gold)">✓</span><strong style="color:var(--head)">Preço travado para sempre</strong></div>
+          <div class="feat-row"><span class="ic" style="color:var(--gold)">✓</span>Badge de Fundador único</div>
+          <div class="feat-row"><span class="ic" style="color:var(--gold)">✓</span>Acesso antecipado a features</div>
+          <div class="feat-row"><span class="ic" style="color:var(--gold)">✓</span>Comunidade fechada de fundadores</div>
+          <div class="feat-row"><span class="ic" style="color:var(--gold)">✓</span><strong style="color:var(--gold)">312 vagas restantes</strong></div>
+        </div>
+        <div class="plan-cta">
+          <button class="cta-btn" onclick="openPayment('founder',event)">Garantir vaga →</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- SOCIAL PROOF -->
+  <div class="social-strip">
+    <div class="social-grid">
+      <div class="social-card">
+        <div class="stars">★★★★★</div>
+        <div class="review-text">"Em 3 semanas no Elite, o coach identificou que eu estava em overtraining. Nunca tinha conectado isso com minha fadiga crônica."</div>
+        <div class="reviewer">
+          <div class="reviewer-av" style="background:var(--electric)">R</div>
+          <div>
+            <div class="reviewer-name">Rafael M.</div>
+            <div class="reviewer-plan" style="color:var(--pulse);font-family:'Fira Code',monospace;font-size:8px">Elite · 47 dias streak</div>
+          </div>
+        </div>
+      </div>
+      <div class="social-card">
+        <div class="stars">★★★★★</div>
+        <div class="review-text">"A foto de refeição é absurda. Tirei foto do meu prato e em 3 segundos tinha os macros. Acabou a desculpa de não rastrear."</div>
+        <div class="reviewer">
+          <div class="reviewer-av" style="background:var(--ember)">A</div>
+          <div>
+            <div class="reviewer-name">Ana Clara S.</div>
+            <div class="reviewer-plan" style="color:var(--electric);font-family:'Fira Code',monospace;font-size:8px">Premium · 23 dias streak</div>
+          </div>
+        </div>
+      </div>
+      <div class="social-card" style="border-color:rgba(255,193,7,.2)">
+        <div class="stars">★★★★★</div>
+        <div class="review-text">"Sou fundador #87. Melhor R$19 que já gastei. O produto melhorou absurdamente e o preço travou. Não tem volta."</div>
+        <div class="reviewer">
+          <div class="reviewer-av" style="background:var(--gold)">G</div>
+          <div>
+            <div class="reviewer-name">Gustavo L.</div>
+            <div class="reviewer-plan" style="color:var(--gold);font-family:'Fira Code',monospace;font-size:8px">Fundador #87 · 134 dias streak</div>
+          </div>
+        </div>
+      </div>
+      <div class="social-card">
+        <div class="stars">★★★★★</div>
+        <div class="review-text">"Tentei cancelar na terceira semana. O streak de 18 dias me impediu. Hoje tenho 62 dias. O produto literalmente cria vício saudável."</div>
+        <div class="reviewer">
+          <div class="reviewer-av" style="background:var(--candy)">M</div>
+          <div>
+            <div class="reviewer-name">Mariana K.</div>
+            <div class="reviewer-plan" style="color:var(--pulse);font-family:'Fira Code',monospace;font-size:8px">Elite · 62 dias streak</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- COMPARISON TABLE -->
+  <div class="comparison-wrap">
+    <div class="comp-label-top">Comparativo completo de planos</div>
+    <table class="comp-table">
+      <thead>
+        <tr>
+          <th>Recurso</th>
+          <th>Free</th>
+          <th class="th-premium">Premium</th>
+          <th class="th-elite">Elite</th>
+          <th class="th-founder">Fundador</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>Log de treinos</td><td><span class="c-yes">✓</span></td><td><span class="c-yes">✓</span></td><td><span class="c-yes">✓</span></td><td><span class="c-yes">✓</span></td></tr>
+        <tr><td>Perfil RPG + XP</td><td><span class="c-yes">✓</span></td><td><span class="c-yes">✓</span></td><td><span class="c-yes">✓</span></td><td><span class="c-yes">✓</span></td></tr>
+        <tr><td>Daily check-in</td><td><span class="c-yes">✓</span></td><td><span class="c-yes">✓</span></td><td><span class="c-yes">✓</span></td><td><span class="c-yes">✓</span></td></tr>
+        <tr><td>Chat com IA</td><td><span class="c-lim">5/mês</span></td><td><span class="c-yes">✓</span> ilimitado</td><td><span class="c-yes">✓</span> ilimitado</td><td><span class="c-yes">✓</span> ilimitado</td></tr>
+        <tr><td>Foto de refeição → macros</td><td><span class="c-no">—</span></td><td><span class="c-yes">✓</span></td><td><span class="c-yes">✓</span></td><td><span class="c-yes">✓</span></td></tr>
+        <tr><td>Projeções corporais</td><td><span class="c-no">—</span></td><td><span class="c-yes">✓</span></td><td><span class="c-yes">✓</span></td><td><span class="c-yes">✓</span></td></tr>
+        <tr><td>Histórico completo</td><td><span class="c-lim">30 dias</span></td><td><span class="c-yes">✓</span></td><td><span class="c-yes">✓</span></td><td><span class="c-yes">✓</span></td></tr>
+        <tr><td>Foto corporal → BF% via IA</td><td><span class="c-no">—</span></td><td><span class="c-no">—</span></td><td><span class="c-yes">✓</span></td><td><span class="c-no">—</span></td></tr>
+        <tr><td>Plano de treino gerado por IA</td><td><span class="c-no">—</span></td><td><span class="c-no">—</span></td><td><span class="c-yes">✓</span></td><td><span class="c-no">—</span></td></tr>
+        <tr><td>Badge exclusivo</td><td><span class="c-no">—</span></td><td><span class="c-no">—</span></td><td>Elite ⚡</td><td>Fundador 👑</td></tr>
+        <tr><td>Preço travado para sempre</td><td><span class="c-na">—</span></td><td><span class="c-na">—</span></td><td><span class="c-na">—</span></td><td><span class="c-yes">✓</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- FAQ -->
+  <div class="faq-wrap">
+    <div class="comp-label-top" style="margin-bottom:20px">Perguntas frequentes</div>
+    <div class="faq-item" onclick="toggleFaq(this)">
+      <div class="faq-q">Posso cancelar quando quiser? <span class="faq-arrow">▼</span></div>
+      <div class="faq-a">Sim. Sem contratos ou fidelidade. Cancele em 2 cliques dentro do app — seu acesso fica ativo até o fim do período pago.</div>
+    </div>
+    <div class="faq-item open" onclick="toggleFaq(this)">
+      <div class="faq-q">Aceita Pix? <span class="faq-arrow">▼</span></div>
+      <div class="faq-a">Sim. Aceitamos Pix via Abacatepay e cartão de crédito via Stripe. O Pix é processado instantaneamente e o acesso liberado em segundos.</div>
+    </div>
+    <div class="faq-item" onclick="toggleFaq(this)">
+      <div class="faq-q">O Plano Fundador vai aumentar de preço? <span class="faq-arrow">▼</span></div>
+      <div class="faq-a">Não. O preço de R$19/mês é travado para sempre. Mesmo quando o produto escalar e o preço Premium subir, fundadores pagam R$19 permanentemente.</div>
+    </div>
+    <div class="faq-item" onclick="toggleFaq(this)">
+      <div class="faq-q">A foto de refeição salva minha imagem? <span class="faq-arrow">▼</span></div>
+      <div class="faq-a">Não. A foto é enviada, processada pela IA e imediatamente descartada. Apenas os macros calculados são salvos. Zero armazenamento de imagens de refeição.</div>
+    </div>
+    <div class="faq-item" onclick="toggleFaq(this)">
+      <div class="faq-q">Tem garantia? <span class="faq-arrow">▼</span></div>
+      <div class="faq-a">7 dias de garantia incondicional. Se não gostar, devolvemos 100% do valor sem perguntas.</div>
+    </div>
+  </div>
+
+</div><!-- /page -->
+
+<!-- PAYMENT MODAL -->
+<div class="payment-overlay" id="paymentOverlay" style="display:none" onclick="closePaymentOnBg(event)">
+<div class="payment-modal" id="paymentModal">
+
+  <div class="pm-head">
+    <div class="pm-plan-info">
+      <div class="pm-eyebrow">Finalizar assinatura</div>
+      <div class="pm-plan-name" id="pm-plan-name">APEX Premium</div>
+      <div class="pm-price-line" id="pm-price-line">R$29/mês · cancele quando quiser · <strong>7 dias grátis</strong></div>
+    </div>
+    <div class="pm-close" onclick="closePayment()">✕</div>
+  </div>
+
+  <div class="pm-body">
+
+    <!-- Payment methods -->
+    <div>
+      <div style="font-family:'Fira Code',monospace;font-size:8px;letter-spacing:2px;color:var(--soft);margin-bottom:8px;text-transform:uppercase">// Forma de pagamento</div>
+      <div class="pm-methods">
+        <div class="pm-method active" id="method-card" onclick="setMethod('card')">
+          <div class="pm-method-icon">💳</div>
+          <div class="pm-method-label">Cartão</div>
+        </div>
+        <div class="pm-method" id="method-pix" onclick="setMethod('pix')">
+          <div class="pm-method-icon">⚡</div>
+          <div class="pm-method-label">Pix</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Card form -->
+    <div id="card-form">
+      <div class="pm-form">
+        <div class="form-group">
+          <div class="form-label">Número do cartão</div>
+          <input class="form-input" placeholder="0000 0000 0000 0000" maxlength="19">
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <div class="form-label">Validade</div>
+            <input class="form-input" placeholder="MM/AA" maxlength="5">
+          </div>
+          <div class="form-group">
+            <div class="form-label">CVV</div>
+            <input class="form-input" placeholder="000" maxlength="3">
+          </div>
+        </div>
+        <div class="form-group">
+          <div class="form-label">Nome no cartão</div>
+          <input class="form-input" placeholder="LUCAS FERREIRA">
+        </div>
+      </div>
+    </div>
+
+    <!-- Pix block -->
+    <div id="pix-form" style="display:none">
+      <div class="pix-block">
+        <div class="pix-note">Escaneie o QR code ou copie a chave</div>
+        <div class="pix-qr"><div class="pix-qr-inner"></div></div>
+        <div class="pix-amount" id="pix-amount">R$ 29,00</div>
+        <div style="font-family:'Fira Code',monospace;font-size:8px;color:var(--soft);margin-top:4px">Expira em 15 minutos</div>
+        <div class="pix-key">
+          <span style="color:var(--soft)">00020126580014br.gov.bcb...</span>
+          <span class="pix-copy">COPIAR</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Order summary -->
+    <div class="pm-summary">
+      <div class="pm-summary-row"><span class="lbl">Plano</span><span class="val" id="sum-plan">Premium mensal</span></div>
+      <div class="pm-summary-row"><span class="lbl">Período</span><span class="val" id="sum-period">1º mês — 7 dias grátis</span></div>
+      <div class="pm-summary-row total"><span class="lbl">Total hoje</span><span class="val" id="sum-total">R$ 0,00</span></div>
+    </div>
+
+    <button class="pm-cta" id="pm-cta-btn" onclick="submitPayment()">
+      ⚡ Ativar Premium — 7 dias grátis
+    </button>
+
+    <div class="pm-guarantee">
+      <span class="ic">🔒</span>
+      <span>Pagamento seguro via Stripe · Pix via Abacatepay · 7 dias de garantia total</span>
+    </div>
+
+  </div>
+</div>
+</div>
+
+<script>
+// ── STATE ──
+let billing = 'monthly';
+let selectedPlan = 'premium';
+let paymentMethod = 'card';
+
+const prices = {
+  premium: { monthly: 29, annual: 24 },
+  elite:   { monthly: 49, annual: 41 },
+  founder: { monthly: 19, annual: 19 },
+};
+
+// ── BILLING TOGGLE ──
+function toggleBilling() {
+  setBilling(billing === 'monthly' ? 'annual' : 'monthly');
+}
+function setBilling(mode) {
+  billing = mode;
+  const wrap = document.getElementById('toggleWrap');
+  const lblM = document.getElementById('lblMonthly');
+  const lblA = document.getElementById('lblAnnual');
+  wrap.classList.toggle('annual', mode === 'annual');
+  lblM.classList.toggle('active', mode === 'monthly');
+  lblA.classList.toggle('active', mode === 'annual');
+  updatePrices();
+}
+function updatePrices() {
+  const pm = prices.premium[billing];
+  const pe = prices.elite[billing];
+  document.getElementById('price-premium').textContent = pm;
+  document.getElementById('price-elite').textContent = pe;
+  document.getElementById('note-premium').textContent =
+    billing === 'annual' ? `R$${pm * 12}/ano — você economiza R$${(29-pm)*12}` : 'cobrado mensalmente';
+  document.getElementById('note-elite').textContent =
+    billing === 'annual' ? `R$${pe * 12}/ano — você economiza R$${(49-pe)*12}` : 'cobrado mensalmente';
+  if (billing === 'annual') {
+    document.getElementById('note-premium').className = 'plan-annual-note savings';
+    document.getElementById('note-elite').className = 'plan-annual-note savings';
+  } else {
+    document.getElementById('note-premium').className = 'plan-annual-note';
+    document.getElementById('note-elite').className = 'plan-annual-note';
+  }
+}
+
+// ── PLAN SELECTION ──
+function selectPlan(plan) {
+  selectedPlan = plan;
+  ['free','premium','elite','founder'].forEach(p => {
+    document.getElementById('card-'+p)?.classList.toggle('selected', p === plan);
+  });
+}
+
+// ── PAYMENT MODAL ──
+const planNames = { premium:'APEX Premium', elite:'APEX Elite', founder:'APEX Fundador' };
+const planPrices = { premium:'R$29/mês', elite:'R$49/mês', founder:'R$19/mês' };
+
+function openPayment(plan, e) {
+  e && e.stopPropagation();
+  selectedPlan = plan;
+  document.getElementById('pm-plan-name').textContent = planNames[plan];
+  document.getElementById('pm-price-line').innerHTML =
+    `${planPrices[plan]} · cancele quando quiser · <strong>7 dias grátis</strong>`;
+  document.getElementById('sum-plan').textContent =
+    plan === 'founder' ? 'Fundador — preço vitalício' :
+    plan.charAt(0).toUpperCase()+plan.slice(1) + (billing==='annual'?' anual':' mensal');
+  document.getElementById('sum-total').textContent = 'R$ 0,00';
+  document.getElementById('sum-period').textContent = '1º mês — 7 dias grátis';
+  const ctaBtn = document.getElementById('pm-cta-btn');
+  ctaBtn.textContent = `⚡ Ativar ${planNames[plan].replace('APEX ','')} — 7 dias grátis`;
+  const p = prices[plan]?.[billing] || 19;
+  document.getElementById('pix-amount').textContent = `R$ ${p},00`;
+  setMethod('card');
+  document.getElementById('paymentOverlay').style.display = 'flex';
+}
+function closePayment() {
+  document.getElementById('paymentOverlay').style.display = 'none';
+}
+function closePaymentOnBg(e) {
+  if (e.target === document.getElementById('paymentOverlay')) closePayment();
+}
+
+function setMethod(method) {
+  paymentMethod = method;
+  document.getElementById('method-card').classList.toggle('active', method==='card');
+  document.getElementById('method-pix').classList.toggle('active', method==='pix');
+  document.getElementById('card-form').style.display = method==='card' ? 'block' : 'none';
+  document.getElementById('pix-form').style.display = method==='pix' ? 'block' : 'none';
+}
+
+function submitPayment() {
+  const btn = document.getElementById('pm-cta-btn');
+  btn.textContent = '⏳ Processando...';
+  btn.style.opacity = '.7';
+  setTimeout(() => {
+    closePayment();
+    alert(`✅ Assinatura ${planNames[selectedPlan]} ativada!\n\n🎉 7 dias grátis iniciados.\n⚡ Acesso liberado agora.\n\nEm produção: webhook Stripe → Supabase → unlock features.`);
+    btn.textContent = `⚡ Ativar — 7 dias grátis`;
+    btn.style.opacity = '1';
+  }, 1800);
+}
+
+// ── FAQ ──
+function toggleFaq(el) {
+  el.classList.toggle('open');
+}
+</script>
+
+</body>
+</html>

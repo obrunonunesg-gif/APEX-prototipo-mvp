@@ -1,0 +1,1416 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>APEX — Entrar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:wght@400;500&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,300&display=swap" rel="stylesheet">
+<style>
+
+/* ═══════════════════════════════════════════
+   TOKENS
+═══════════════════════════════════════════ */
+:root {
+  --bg:     #060A0F;
+  --bg1:    #0A1018;
+  --bg2:    #0F1824;
+  --bg3:    #14202E;
+  --rim:    #1A2A3A;
+  --rim2:   #223344;
+  --cyan:   #00CCFF;
+  --lime:   #B4FF00;
+  --ember:  #FF5C00;
+  --viol:   #8B5CF6;
+  --gold:   #FFC107;
+  --head:   #EEF8FF;
+  --body:   #7A96B0;
+  --muted:  #3A5468;
+  --err:    #FF4444;
+  --ok:     #00E5A0;
+}
+
+/* ═══════════════════════════════════════════
+   RESET & BASE
+═══════════════════════════════════════════ */
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html { height:100%; }
+body {
+  height:100%; min-height:100dvh;
+  background:var(--bg);
+  font-family:'DM Sans', sans-serif;
+  font-size:15px;
+  color:var(--body);
+  overflow:hidden;
+}
+
+/* Desktop wrapper */
+body::before {
+  content:'';
+  position:fixed; inset:0;
+  background:
+    radial-gradient(ellipse 80% 60% at 50% -10%, rgba(0,204,255,.07) 0%, transparent 55%),
+    radial-gradient(ellipse 50% 40% at 5%  90%, rgba(180,255,0,.04)  0%, transparent 50%),
+    radial-gradient(ellipse 40% 40% at 95% 60%, rgba(139,92,246,.04) 0%, transparent 50%);
+  pointer-events:none; z-index:0;
+}
+/* Scanlines */
+body::after {
+  content:'';
+  position:fixed; inset:0;
+  background:repeating-linear-gradient(0deg,transparent,transparent 3px,rgba(0,0,0,.018) 3px,rgba(0,0,0,.018) 4px);
+  pointer-events:none; z-index:1000;
+}
+
+/* ═══════════════════════════════════════════
+   APP SHELL — mobile container
+═══════════════════════════════════════════ */
+#app {
+  position:relative; z-index:1;
+  width:100%; max-width:430px;
+  min-height:100dvh;
+  margin:0 auto;
+  overflow:hidden;
+  display:flex; flex-direction:column;
+}
+
+/* Desktop: show border */
+@media (min-width:600px) {
+  #app {
+    margin:0 auto;
+    box-shadow:0 0 0 1px var(--rim), 0 0 80px rgba(0,204,255,.06);
+  }
+}
+
+/* ═══════════════════════════════════════════
+   SCREEN SYSTEM
+═══════════════════════════════════════════ */
+.screen {
+  position:absolute; inset:0;
+  display:flex; flex-direction:column;
+  background:var(--bg);
+  opacity:0; pointer-events:none;
+  transform:translateY(16px);
+  transition:opacity .3s ease, transform .3s cubic-bezier(0.16,1,0.3,1);
+  overflow-y:auto; overflow-x:hidden;
+}
+.screen::-webkit-scrollbar { display:none; }
+.screen.active {
+  opacity:1; pointer-events:all;
+  transform:translateY(0);
+}
+.screen.exit-left  { transform:translateX(-100%); opacity:0; }
+.screen.exit-right { transform:translateX(100%);  opacity:0; }
+
+/* ═══════════════════════════════════════════
+   TOP COLOR STRIPE
+═══════════════════════════════════════════ */
+.stripe {
+  position:absolute; top:0; left:0; right:0; height:2px;
+  background:linear-gradient(90deg, var(--cyan), var(--lime), var(--ember), var(--viol));
+  z-index:50;
+}
+
+/* ═══════════════════════════════════════════
+   TYPOGRAPHY
+═══════════════════════════════════════════ */
+.display { font-family:'Bebas Neue',sans-serif; letter-spacing:2px; color:var(--head); line-height:.95; }
+.mono    { font-family:'DM Mono',monospace; }
+
+/* ═══════════════════════════════════════════
+   INPUTS
+═══════════════════════════════════════════ */
+.field { display:flex; flex-direction:column; gap:6px; }
+.field label {
+  font-family:'DM Mono',monospace; font-size:10px;
+  letter-spacing:2px; text-transform:uppercase; color:var(--muted);
+}
+.input {
+  background:rgba(255,255,255,.04);
+  border:1px solid var(--rim2);
+  border-radius:12px; padding:14px 16px;
+  font-family:'DM Sans',sans-serif; font-size:15px;
+  color:var(--head); outline:none; width:100%;
+  transition:all .2s;
+  appearance:none; -webkit-appearance:none;
+}
+.input::placeholder { color:var(--muted); font-size:14px; }
+.input:focus {
+  border-color:rgba(0,204,255,.55);
+  background:rgba(0,204,255,.04);
+  box-shadow:0 0 0 3px rgba(0,204,255,.1);
+}
+.input.has-error { border-color:rgba(255,68,68,.5); }
+.input.has-error:focus { box-shadow:0 0 0 3px rgba(255,68,68,.1); }
+.error-msg {
+  font-size:12px; color:var(--err);
+  display:flex; align-items:center; gap:5px;
+  opacity:0; transition:opacity .2s;
+}
+.error-msg.show { opacity:1; }
+
+/* Number input row (weight/height) */
+.num-field { display:flex; flex-direction:column; gap:6px; }
+.num-field label {
+  font-family:'DM Mono',monospace; font-size:10px;
+  letter-spacing:2px; text-transform:uppercase; color:var(--muted);
+}
+.num-row { display:flex; align-items:center; gap:8px; }
+.num-btn {
+  width:44px; height:44px; border-radius:10px; flex-shrink:0;
+  background:var(--bg3); border:1px solid var(--rim2);
+  display:flex; align-items:center; justify-content:center;
+  font-size:20px; color:var(--body); cursor:pointer;
+  user-select:none; transition:all .15s;
+}
+.num-btn:hover  { border-color:var(--rim2); background:rgba(0,204,255,.06); color:var(--cyan); }
+.num-btn:active { transform:scale(.92); }
+.num-display {
+  flex:1; text-align:center;
+  font-family:'Bebas Neue',sans-serif; font-size:32px;
+  color:var(--head); letter-spacing:1px;
+  background:var(--bg2); border:1px solid var(--rim);
+  border-radius:10px; padding:8px 0;
+}
+.num-unit {
+  font-family:'DM Mono',monospace; font-size:11px;
+  color:var(--muted); text-align:center; margin-top:4px;
+}
+
+/* ═══════════════════════════════════════════
+   BUTTONS
+═══════════════════════════════════════════ */
+.btn {
+  width:100%; padding:16px; border-radius:14px;
+  font-family:'DM Sans',sans-serif; font-weight:600; font-size:16px;
+  border:none; cursor:pointer; transition:all .2s;
+  display:flex; align-items:center; justify-content:center; gap:10px;
+}
+.btn-primary {
+  background:var(--cyan); color:var(--bg);
+  box-shadow:0 0 28px rgba(0,204,255,.3);
+}
+.btn-primary:hover  { box-shadow:0 0 40px rgba(0,204,255,.45); transform:translateY(-1px); }
+.btn-primary:active { transform:scale(.98); box-shadow:none; }
+.btn-ghost {
+  background:transparent; color:var(--cyan);
+  border:1px solid rgba(0,204,255,.3);
+}
+.btn-ghost:hover  { background:rgba(0,204,255,.07); }
+.btn-ghost:active { transform:scale(.98); }
+.btn-google {
+  background:rgba(255,255,255,.05);
+  color:var(--head); border:1px solid var(--rim2);
+}
+.btn-google:hover  { background:rgba(255,255,255,.08); border-color:var(--rim2); }
+.btn-google:active { transform:scale(.98); }
+.btn:disabled { opacity:.4; cursor:not-allowed; transform:none !important; box-shadow:none !important; }
+
+/* ═══════════════════════════════════════════
+   DIVIDER WITH TEXT
+═══════════════════════════════════════════ */
+.divider {
+  display:flex; align-items:center; gap:14px;
+  font-family:'DM Mono',monospace; font-size:10px;
+  letter-spacing:2px; color:var(--muted); text-transform:uppercase;
+}
+.divider::before, .divider::after {
+  content:''; flex:1; height:1px;
+  background:linear-gradient(90deg, transparent, var(--rim), transparent);
+}
+
+/* ═══════════════════════════════════════════
+   LINK TEXT
+═══════════════════════════════════════════ */
+.link { color:var(--cyan); cursor:pointer; text-decoration:none; font-weight:500; }
+.link:hover { text-decoration:underline; }
+
+/* ═══════════════════════════════════════════
+   ONBOARDING PROGRESS BAR
+═══════════════════════════════════════════ */
+.ob-progress {
+  padding:14px 24px 0;
+  display:flex; flex-direction:column; gap:6px;
+  flex-shrink:0;
+}
+.ob-steps {
+  display:flex; gap:5px;
+}
+.ob-step {
+  flex:1; height:3px; border-radius:99px;
+  background:var(--rim2); transition:background .4s, box-shadow .4s;
+}
+.ob-step.done   { background:rgba(0,204,255,.4); }
+.ob-step.active { background:var(--cyan); box-shadow:0 0 8px rgba(0,204,255,.5); }
+.ob-label {
+  font-family:'DM Mono',monospace; font-size:9px;
+  letter-spacing:2px; color:var(--muted); text-transform:uppercase;
+}
+
+/* Back button */
+.back-btn {
+  display:flex; align-items:center; gap:6px;
+  font-family:'DM Mono',monospace; font-size:11px;
+  letter-spacing:1px; color:var(--muted); cursor:pointer;
+  padding:2px 0;
+  background:none; border:none;
+  transition:color .15s;
+}
+.back-btn:hover { color:var(--body); }
+
+/* ═══════════════════════════════════════════
+   SELECTION CARDS
+═══════════════════════════════════════════ */
+.sel-grid  { display:grid; gap:10px; }
+.sel-grid.cols2 { grid-template-columns:1fr 1fr; }
+.sel-grid.cols1 { grid-template-columns:1fr; }
+
+.sel-card {
+  background:var(--bg2); border:1px solid var(--rim);
+  border-radius:14px; padding:18px 16px;
+  cursor:pointer; transition:all .2s;
+  display:flex; flex-direction:column; gap:6px;
+  position:relative; overflow:hidden;
+}
+.sel-card::before {
+  content:''; position:absolute; inset:0;
+  background:radial-gradient(circle at 30% 50%, rgba(0,204,255,.08), transparent 60%);
+  opacity:0; transition:opacity .2s;
+}
+.sel-card:hover::before { opacity:1; }
+.sel-card:hover { border-color:rgba(0,204,255,.3); }
+.sel-card.selected {
+  background:rgba(0,204,255,.08);
+  border-color:rgba(0,204,255,.55);
+  box-shadow:0 0 18px rgba(0,204,255,.12);
+}
+.sel-card.selected::before { opacity:1; }
+.sel-check {
+  position:absolute; top:10px; right:10px;
+  width:20px; height:20px; border-radius:50%;
+  background:var(--rim); border:1px solid var(--rim2);
+  display:flex; align-items:center; justify-content:center;
+  font-size:10px; color:transparent; transition:all .2s;
+}
+.sel-card.selected .sel-check {
+  background:var(--cyan); border-color:var(--cyan);
+  color:var(--bg); box-shadow:0 0 8px rgba(0,204,255,.4);
+}
+.sel-ico { font-size:26px; line-height:1; margin-bottom:2px; }
+.sel-title {
+  font-family:'DM Sans',sans-serif; font-weight:600;
+  font-size:15px; color:var(--head);
+}
+.sel-sub { font-size:12px; color:var(--body); line-height:1.5; }
+.sel-card.selected .sel-title { color:var(--cyan); }
+
+/* Gender cards */
+.gender-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.gender-card {
+  background:var(--bg2); border:1px solid var(--rim);
+  border-radius:14px; padding:20px 10px;
+  cursor:pointer; transition:all .2s;
+  display:flex; flex-direction:column; align-items:center; gap:8px;
+}
+.gender-card:hover { border-color:rgba(0,204,255,.3); }
+.gender-card.selected {
+  background:rgba(0,204,255,.08);
+  border-color:rgba(0,204,255,.55);
+  box-shadow:0 0 18px rgba(0,204,255,.12);
+}
+.gender-ico { font-size:36px; }
+.gender-label { font-weight:600; font-size:14px; color:var(--head); }
+.gender-card.selected .gender-label { color:var(--cyan); }
+
+/* Activity cards */
+.act-card {
+  background:var(--bg2); border:1px solid var(--rim);
+  border-radius:14px; padding:14px 16px;
+  cursor:pointer; transition:all .2s;
+  display:flex; align-items:center; gap:14px;
+}
+.act-card:hover { border-color:rgba(0,204,255,.3); }
+.act-card.selected {
+  background:rgba(0,204,255,.08);
+  border-color:rgba(0,204,255,.55);
+}
+.act-ico { font-size:24px; flex-shrink:0; }
+.act-info { flex:1; }
+.act-title { font-weight:600; font-size:14px; color:var(--head); margin-bottom:2px; }
+.act-sub   { font-size:12px; color:var(--body); }
+.act-card.selected .act-title { color:var(--cyan); }
+.act-radio {
+  width:20px; height:20px; border-radius:50%; flex-shrink:0;
+  background:var(--rim); border:1px solid var(--rim2);
+  display:flex; align-items:center; justify-content:center;
+  transition:all .2s;
+}
+.act-card.selected .act-radio {
+  background:var(--cyan); border-color:var(--cyan);
+  box-shadow:0 0 8px rgba(0,204,255,.4);
+}
+.act-card.selected .act-radio::after { content:'✓'; font-size:11px; color:var(--bg); font-weight:700; }
+
+/* ═══════════════════════════════════════════
+   PASSWORD STRENGTH
+═══════════════════════════════════════════ */
+.pwd-strength { display:flex; gap:4px; margin-top:6px; }
+.pwd-bar {
+  flex:1; height:3px; border-radius:99px;
+  background:var(--rim2); transition:background .3s;
+}
+.pwd-bar.w { background:var(--err); }
+.pwd-bar.m { background:var(--gold); }
+.pwd-bar.s { background:var(--ok); }
+.pwd-label { font-family:'DM Mono',monospace; font-size:9px; color:var(--muted); margin-top:4px; letter-spacing:1px; }
+
+/* Password toggle */
+.input-wrap { position:relative; }
+.input-wrap .input { padding-right:48px; }
+.pwd-toggle {
+  position:absolute; right:14px; top:50%; transform:translateY(-50%);
+  font-size:16px; cursor:pointer; color:var(--muted);
+  transition:color .15s; user-select:none;
+}
+.pwd-toggle:hover { color:var(--body); }
+
+/* ═══════════════════════════════════════════
+   ONBOARDING CONTENT SHARED
+═══════════════════════════════════════════ */
+.ob-content {
+  flex:1; overflow-y:auto; overflow-x:hidden;
+  padding:24px 24px 32px;
+  display:flex; flex-direction:column; gap:28px;
+}
+.ob-content::-webkit-scrollbar { display:none; }
+
+.ob-header { display:flex; flex-direction:column; gap:6px; }
+.ob-step-label {
+  font-family:'DM Mono',monospace; font-size:10px;
+  letter-spacing:2.5px; text-transform:uppercase; color:var(--cyan);
+  display:flex; align-items:center; gap:8px;
+}
+.ob-step-label::before { content:''; width:16px; height:1px; background:var(--cyan); }
+.ob-title { font-family:'Bebas Neue',sans-serif; font-size:36px; color:var(--head); letter-spacing:1px; line-height:1; }
+.ob-title .hl { color:var(--cyan); }
+.ob-desc { font-size:14px; color:var(--body); line-height:1.65; font-weight:300; }
+.ob-desc strong { color:var(--head); font-weight:500; }
+
+.ob-footer {
+  flex-shrink:0;
+  padding:16px 24px 32px;
+  display:flex; flex-direction:column; gap:10px;
+  border-top:1px solid var(--rim);
+  background:rgba(6,10,15,.95);
+}
+
+/* ═══════════════════════════════════════════
+   XP FLOAT ANIMATION
+═══════════════════════════════════════════ */
+.xp-float {
+  position:fixed; top:40%; left:50%; transform:translateX(-50%);
+  font-family:'DM Mono',monospace; font-size:20px; font-weight:500;
+  color:var(--lime); pointer-events:none; z-index:2000;
+  animation:xpFloat 1.4s cubic-bezier(0.16,1,0.3,1) forwards;
+  white-space:nowrap;
+}
+@keyframes xpFloat {
+  0%   { opacity:0; transform:translateX(-50%) translateY(0); }
+  20%  { opacity:1; }
+  100% { opacity:0; transform:translateX(-50%) translateY(-80px); }
+}
+
+/* ═══════════════════════════════════════════
+   WELCOME SCREEN SPECIFIC
+═══════════════════════════════════════════ */
+.welcome-bg {
+  position:absolute; inset:0;
+  background:
+    radial-gradient(ellipse 100% 60% at 50% 0%, rgba(0,204,255,.12) 0%, transparent 60%),
+    radial-gradient(ellipse 60% 50% at 100% 100%, rgba(180,255,0,.07) 0%, transparent 55%),
+    var(--bg);
+}
+.welcome-particles {
+  position:absolute; inset:0; overflow:hidden;
+  pointer-events:none;
+}
+.particle {
+  position:absolute; border-radius:50%;
+  animation:floatParticle linear infinite;
+  opacity:0;
+}
+@keyframes floatParticle {
+  0%   { opacity:0; transform:translateY(0) scale(0); }
+  10%  { opacity:.6; }
+  90%  { opacity:.3; }
+  100% { opacity:0; transform:translateY(-100vh) scale(1.5); }
+}
+.level-badge {
+  width:96px; height:96px; border-radius:50%;
+  background:linear-gradient(135deg, rgba(0,204,255,.2), rgba(180,255,0,.1));
+  border:2px solid rgba(0,204,255,.4);
+  box-shadow:0 0 40px rgba(0,204,255,.3), 0 0 80px rgba(0,204,255,.1);
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  position:relative;
+  animation:levelPulse 2s ease-in-out infinite;
+}
+@keyframes levelPulse {
+  0%,100% { box-shadow:0 0 40px rgba(0,204,255,.3), 0 0 80px rgba(0,204,255,.1); }
+  50%     { box-shadow:0 0 60px rgba(0,204,255,.5), 0 0 120px rgba(0,204,255,.2); }
+}
+.xp-track-wide {
+  width:100%; height:8px; background:rgba(255,255,255,.06);
+  border-radius:99px; overflow:hidden;
+}
+.xp-fill-wide {
+  height:100%; width:0%;
+  background:linear-gradient(90deg, var(--cyan), var(--lime));
+  border-radius:99px;
+  box-shadow:0 0 12px rgba(0,204,255,.4);
+  transition:width 1.2s cubic-bezier(0.16,1,0.3,1);
+  position:relative; overflow:hidden;
+}
+.xp-fill-wide::before {
+  content:''; position:absolute; inset:0;
+  background:linear-gradient(90deg, transparent, rgba(255,255,255,.3), transparent);
+  animation:shimmer 2s linear infinite;
+}
+@keyframes shimmer { from{transform:translateX(-100%)} to{transform:translateX(100%)} }
+
+/* ═══════════════════════════════════════════
+   UTIL
+═══════════════════════════════════════════ */
+.gap8  { display:flex; flex-direction:column; gap:8px; }
+.gap12 { display:flex; flex-direction:column; gap:12px; }
+.gap16 { display:flex; flex-direction:column; gap:16px; }
+.gap20 { display:flex; flex-direction:column; gap:20px; }
+.gap24 { display:flex; flex-direction:column; gap:24px; }
+.row   { display:flex; align-items:center; gap:10px; }
+.center-text { text-align:center; }
+.small { font-size:12.5px; color:var(--muted); line-height:1.6; }
+.small a { color:var(--cyan); cursor:pointer; }
+
+</style>
+</head>
+<body>
+
+<div id="app">
+
+<!-- ══════════════════════════════════════════
+     SCREEN 1 — SPLASH
+══════════════════════════════════════════ -->
+<div class="screen active" id="s-splash" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;">
+  <div class="stripe"></div>
+
+  <!-- Ambient glow -->
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 80% 60% at 50% 40%,rgba(0,204,255,.09) 0%,transparent 60%);pointer-events:none;"></div>
+
+  <!-- Logo -->
+  <div style="position:relative;text-align:center;animation:splashLogo .8s cubic-bezier(0.16,1,0.3,1) both;">
+    <div style="font-family:'Bebas Neue',sans-serif;font-size:96px;color:var(--head);letter-spacing:8px;line-height:.85;text-shadow:0 0 60px rgba(0,204,255,.3);">
+      AP<span style="color:var(--cyan);text-shadow:0 0 40px rgba(0,204,255,.6);">EX</span>
+    </div>
+    <div style="font-family:'DM Mono',monospace;font-size:10px;letter-spacing:4px;color:var(--muted);text-transform:uppercase;margin-top:10px;">
+      evolução. performance. identidade.
+    </div>
+  </div>
+
+  <!-- Loading bar -->
+  <div style="position:absolute;bottom:80px;left:48px;right:48px;">
+    <div style="height:2px;background:var(--rim);border-radius:99px;overflow:hidden;">
+      <div id="splash-bar" style="height:100%;width:0%;background:linear-gradient(90deg,var(--cyan),var(--lime));border-radius:99px;transition:width .05s linear;box-shadow:0 0 8px rgba(0,204,255,.5);"></div>
+    </div>
+    <div style="font-family:'DM Mono',monospace;font-size:9px;color:var(--muted);letter-spacing:2px;text-align:center;margin-top:10px;" id="splash-msg">INICIALIZANDO SISTEMA</div>
+  </div>
+
+  <style>
+    @keyframes splashLogo {
+      from{opacity:0;transform:scale(.85) translateY(20px)}
+      to{opacity:1;transform:scale(1) translateY(0)}
+    }
+  </style>
+</div>
+
+
+<!-- ══════════════════════════════════════════
+     SCREEN 2 — LOGIN
+══════════════════════════════════════════ -->
+<div class="screen" id="s-login">
+  <div class="stripe"></div>
+
+  <!-- Top logo area -->
+  <div style="padding:52px 28px 0;text-align:center;flex-shrink:0;">
+    <div style="font-family:'Bebas Neue',sans-serif;font-size:42px;letter-spacing:4px;color:var(--head);line-height:1;">
+      AP<span style="color:var(--cyan);">EX</span>
+    </div>
+    <div style="font-family:'DM Mono',monospace;font-size:9px;letter-spacing:3px;color:var(--muted);text-transform:uppercase;margin-top:6px;">
+      bem-vindo de volta
+    </div>
+  </div>
+
+  <!-- Form -->
+  <div style="flex:1;overflow-y:auto;padding:32px 24px 0;" class="gap24">
+    <div class="gap16">
+      <!-- Email -->
+      <div class="field">
+        <label>Email</label>
+        <input class="input" id="login-email" type="email" placeholder="seu@email.com" autocomplete="email" inputmode="email">
+        <div class="error-msg" id="login-email-err">⚠ Email inválido</div>
+      </div>
+      <!-- Password -->
+      <div class="field">
+        <label>Senha</label>
+        <div class="input-wrap">
+          <input class="input" id="login-pwd" type="password" placeholder="Sua senha" autocomplete="current-password">
+          <span class="pwd-toggle" onclick="togglePwd('login-pwd',this)">👁</span>
+        </div>
+        <div class="error-msg" id="login-pwd-err">⚠ Senha incorreta</div>
+      </div>
+      <!-- Forgot password -->
+      <div style="text-align:right;margin-top:-8px;">
+        <span class="link" style="font-size:13px;" onclick="goTo('s-forgot')">Esqueci minha senha</span>
+      </div>
+    </div>
+
+    <!-- CTA -->
+    <div class="gap12">
+      <button class="btn btn-primary" onclick="doLogin()">Entrar no APEX</button>
+      <div class="divider">ou</div>
+      <button class="btn btn-google" onclick="doGoogleLogin()">
+        <svg width="18" height="18" viewBox="0 0 18 18"><path d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844a4.14 4.14 0 01-1.796 2.716v2.259h2.908c1.702-1.567 2.684-3.875 2.684-6.615z" fill="#4285F4"/><path d="M9 18c2.43 0 4.467-.806 5.956-2.184l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 009 18z" fill="#34A853"/><path d="M3.964 10.706A5.41 5.41 0 013.682 9c0-.593.102-1.17.282-1.706V4.962H.957A8.996 8.996 0 000 9c0 1.452.348 2.827.957 4.038l3.007-2.332z" fill="#FBBC05"/><path d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 00.957 4.962L3.964 7.294C4.672 5.163 6.656 3.58 9 3.58z" fill="#EA4335"/></svg>
+        Continuar com Google
+      </button>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <div style="padding:24px 24px 40px;text-align:center;flex-shrink:0;">
+    <div class="small">Não tem uma conta? <a onclick="goTo('s-register')">Criar conta gratuita</a></div>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════
+     SCREEN 3 — REGISTER
+══════════════════════════════════════════ -->
+<div class="screen" id="s-register">
+  <div class="stripe"></div>
+
+  <!-- Header -->
+  <div style="padding:20px 24px 0;flex-shrink:0;">
+    <button class="back-btn" onclick="goTo('s-login')">← Voltar</button>
+    <div style="margin-top:20px;">
+      <div style="font-family:'Bebas Neue',sans-serif;font-size:36px;color:var(--head);letter-spacing:1px;line-height:1;">
+        CRIAR <span style="color:var(--cyan);">CONTA</span>
+      </div>
+      <div style="font-size:14px;color:var(--body);margin-top:6px;font-weight:300;">
+        Comece sua evolução. É gratuito.
+      </div>
+    </div>
+  </div>
+
+  <!-- Form -->
+  <div style="flex:1;overflow-y:auto;padding:24px 24px 0;" class="gap20">
+    <!-- Google first -->
+    <button class="btn btn-google" onclick="doGoogleLogin()">
+      <svg width="18" height="18" viewBox="0 0 18 18"><path d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844a4.14 4.14 0 01-1.796 2.716v2.259h2.908c1.702-1.567 2.684-3.875 2.684-6.615z" fill="#4285F4"/><path d="M9 18c2.43 0 4.467-.806 5.956-2.184l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 009 18z" fill="#34A853"/><path d="M3.964 10.706A5.41 5.41 0 013.682 9c0-.593.102-1.17.282-1.706V4.962H.957A8.996 8.996 0 000 9c0 1.452.348 2.827.957 4.038l3.007-2.332z" fill="#FBBC05"/><path d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 00.957 4.962L3.964 7.294C4.672 5.163 6.656 3.58 9 3.58z" fill="#EA4335"/></svg>
+      Cadastrar com Google
+    </button>
+    <div class="divider">ou com email</div>
+
+    <div class="gap16">
+      <div class="field">
+        <label>Email</label>
+        <input class="input" id="reg-email" type="email" placeholder="seu@email.com" autocomplete="email" inputmode="email">
+        <div class="error-msg" id="reg-email-err">⚠ Insira um email válido</div>
+      </div>
+      <div class="field">
+        <label>Senha</label>
+        <div class="input-wrap">
+          <input class="input" id="reg-pwd" type="password" placeholder="Mínimo 8 caracteres" autocomplete="new-password" oninput="checkPwdStrength(this)">
+          <span class="pwd-toggle" onclick="togglePwd('reg-pwd',this)">👁</span>
+        </div>
+        <div class="pwd-strength">
+          <div class="pwd-bar" id="ps-1"></div>
+          <div class="pwd-bar" id="ps-2"></div>
+          <div class="pwd-bar" id="ps-3"></div>
+          <div class="pwd-bar" id="ps-4"></div>
+        </div>
+        <div class="pwd-label" id="pwd-label">FORÇA DA SENHA</div>
+        <div class="error-msg" id="reg-pwd-err">⚠ Mínimo 8 caracteres</div>
+      </div>
+      <div class="field">
+        <label>Confirmar Senha</label>
+        <div class="input-wrap">
+          <input class="input" id="reg-pwd2" type="password" placeholder="Repita a senha" autocomplete="new-password">
+          <span class="pwd-toggle" onclick="togglePwd('reg-pwd2',this)">👁</span>
+        </div>
+        <div class="error-msg" id="reg-pwd2-err">⚠ As senhas não coincidem</div>
+      </div>
+    </div>
+  </div>
+
+  <div style="padding:20px 24px 40px;flex-shrink:0;" class="gap12">
+    <button class="btn btn-primary" onclick="doRegister()">Criar minha conta</button>
+    <div class="small center-text">
+      Ao criar, você concorda com os <a>Termos de Uso</a> e a <a>Política de Privacidade</a>
+    </div>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════
+     SCREEN 4 — FORGOT PASSWORD
+══════════════════════════════════════════ -->
+<div class="screen" id="s-forgot">
+  <div class="stripe"></div>
+  <div style="padding:20px 24px 0;flex-shrink:0;">
+    <button class="back-btn" onclick="goTo('s-login')">← Voltar</button>
+    <div style="margin-top:24px;" class="gap8">
+      <div style="font-size:36px;">🔐</div>
+      <div style="font-family:'Bebas Neue',sans-serif;font-size:34px;color:var(--head);letter-spacing:1px;line-height:1;">RECUPERAR<br><span style="color:var(--cyan);">ACESSO</span></div>
+      <div style="font-size:14px;color:var(--body);font-weight:300;line-height:1.6;">Insira seu email e enviaremos um link para redefinir a senha.</div>
+    </div>
+  </div>
+  <div style="flex:1;padding:32px 24px 0;" class="gap20">
+    <div class="field">
+      <label>Seu Email</label>
+      <input class="input" id="forgot-email" type="email" placeholder="seu@email.com" inputmode="email">
+    </div>
+    <div id="forgot-success" style="display:none;background:rgba(0,229,160,.08);border:1px solid rgba(0,229,160,.25);border-radius:12px;padding:16px;font-size:14px;color:var(--ok);line-height:1.6;">
+      ✅ Link enviado! Verifique sua caixa de entrada.
+    </div>
+  </div>
+  <div style="padding:24px 24px 40px;flex-shrink:0;">
+    <button class="btn btn-primary" onclick="doForgot()">Enviar link de recuperação</button>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════
+     SCREEN 5 — ONBOARDING 1 — Nome + Sexo + Idade
+══════════════════════════════════════════ -->
+<div class="screen" id="s-ob1">
+  <div class="stripe"></div>
+  <div class="ob-progress" style="padding-top:20px;">
+    <div style="display:flex;align-items:center;justify-content:space-between;">
+      <button class="back-btn" onclick="goTo('s-login')" style="font-size:10px;">← Voltar</button>
+      <div style="font-family:'DM Mono',monospace;font-size:9px;letter-spacing:1px;color:var(--muted);">ETAPA 1 DE 4</div>
+    </div>
+    <div class="ob-steps">
+      <div class="ob-step active"></div>
+      <div class="ob-step"></div>
+      <div class="ob-step"></div>
+      <div class="ob-step"></div>
+    </div>
+  </div>
+
+  <div class="ob-content">
+    <div class="ob-header">
+      <div class="ob-step-label">Identificação</div>
+      <div class="ob-title">QUEM É<br><span class="hl">VOCÊ?</span></div>
+      <div class="ob-desc">Essas informações criam o seu <strong>perfil de atleta</strong> e personalizam toda a experiência.</div>
+    </div>
+
+    <div class="gap20">
+      <!-- Nome -->
+      <div class="field">
+        <label>Seu Nome</label>
+        <input class="input" id="ob-name" type="text" placeholder="Como quer ser chamado?" autocomplete="given-name" autocapitalize="words">
+        <div class="error-msg" id="ob-name-err">⚠ Insira seu nome</div>
+      </div>
+
+      <!-- Sexo -->
+      <div class="field">
+        <label>Sexo Biológico</label>
+        <div class="gender-grid">
+          <div class="gender-card" id="gc-m" onclick="selectGender('M')">
+            <div class="gender-ico">♂️</div>
+            <div class="gender-label">Masculino</div>
+          </div>
+          <div class="gender-card" id="gc-f" onclick="selectGender('F')">
+            <div class="gender-ico">♀️</div>
+            <div class="gender-label">Feminino</div>
+          </div>
+        </div>
+        <div class="small" style="margin-top:4px;">Usado para calcular metabolismo basal e macros</div>
+      </div>
+
+      <!-- Idade -->
+      <div class="num-field">
+        <label>Idade</label>
+        <div class="num-row">
+          <div class="num-btn" onclick="changeNum('ob-age',-1,14,80)">−</div>
+          <div class="num-display" id="ob-age">27</div>
+          <div class="num-btn" onclick="changeNum('ob-age',+1,14,80)">+</div>
+        </div>
+        <div class="num-unit">anos</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="ob-footer">
+    <button class="btn btn-primary" onclick="nextOb(1)">Continuar →</button>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════
+     SCREEN 6 — ONBOARDING 2 — Dados Físicos
+══════════════════════════════════════════ -->
+<div class="screen" id="s-ob2">
+  <div class="stripe"></div>
+  <div class="ob-progress" style="padding-top:20px;">
+    <div style="display:flex;align-items:center;justify-content:space-between;">
+      <button class="back-btn" onclick="goTo('s-ob1')">← Voltar</button>
+      <div style="font-family:'DM Mono',monospace;font-size:9px;letter-spacing:1px;color:var(--muted);">ETAPA 2 DE 4</div>
+    </div>
+    <div class="ob-steps">
+      <div class="ob-step done"></div>
+      <div class="ob-step active"></div>
+      <div class="ob-step"></div>
+      <div class="ob-step"></div>
+    </div>
+  </div>
+
+  <div class="ob-content">
+    <div class="ob-header">
+      <div class="ob-step-label">Dados Físicos</div>
+      <div class="ob-title">CORPO<br><span class="hl">ATUAL.</span></div>
+      <div class="ob-desc">Esses dados calculam seu <strong>metabolismo basal</strong>, metas calóricas e macros ideais em tempo real.</div>
+    </div>
+
+    <div class="gap24">
+      <!-- Peso -->
+      <div class="num-field">
+        <label>Peso Atual</label>
+        <div class="num-row">
+          <div class="num-btn" onclick="changeNum('ob-peso',-0.5,30,250,'num',1)">−</div>
+          <div class="num-display" id="ob-peso" style="font-size:28px;">82.5</div>
+          <div class="num-btn" onclick="changeNum('ob-peso',+0.5,30,250,'num',1)">+</div>
+        </div>
+        <div class="num-unit">kg</div>
+      </div>
+
+      <!-- Altura -->
+      <div class="num-field">
+        <label>Altura</label>
+        <div class="num-row">
+          <div class="num-btn" onclick="changeNum('ob-altura',-1,100,250)">−</div>
+          <div class="num-display" id="ob-altura">178</div>
+          <div class="num-btn" onclick="changeNum('ob-altura',+1,100,250)">+</div>
+        </div>
+        <div class="num-unit">cm</div>
+      </div>
+
+      <!-- BF% (opcional) -->
+      <div class="num-field">
+        <div style="display:flex;align-items:center;justify-content:space-between;">
+          <label>BF% Estimado</label>
+          <span style="font-family:'DM Mono',monospace;font-size:9px;color:var(--muted);background:var(--bg3);border:1px solid var(--rim);border-radius:4px;padding:2px 8px;">OPCIONAL</span>
+        </div>
+        <div class="num-row">
+          <div class="num-btn" onclick="changeNum('ob-bf',-0.5,3,50,'num',1)">−</div>
+          <div class="num-display" id="ob-bf" style="font-size:28px;">16.0</div>
+          <div class="num-btn" onclick="changeNum('ob-bf',+0.5,3,50,'num',1)">+</div>
+        </div>
+        <div class="num-unit">% de gordura corporal · A IA vai refinar isso com suas fotos</div>
+      </div>
+
+      <!-- TMB preview card -->
+      <div id="tmb-preview" style="background:linear-gradient(135deg,rgba(0,204,255,.06),rgba(139,92,246,.04));border:1px solid rgba(0,204,255,.18);border-radius:12px;padding:14px 16px;">
+        <div style="font-family:'DM Mono',monospace;font-size:9px;letter-spacing:2px;color:var(--muted);margin-bottom:8px;">PRÉVIA · CALCULADO EM TEMPO REAL</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div>
+            <div style="font-family:'Bebas Neue',sans-serif;font-size:26px;color:var(--cyan);letter-spacing:1px;" id="tmb-val">1.920</div>
+            <div style="font-family:'DM Mono',monospace;font-size:8px;color:var(--muted);letter-spacing:1px;">KCAL · TMB</div>
+          </div>
+          <div>
+            <div style="font-family:'Bebas Neue',sans-serif;font-size:26px;color:var(--lime);letter-spacing:1px;" id="mm-val">69.2</div>
+            <div style="font-family:'DM Mono',monospace;font-size:8px;color:var(--muted);letter-spacing:1px;">KG · MASSA MAGRA</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="ob-footer">
+    <button class="btn btn-primary" onclick="nextOb(2)">Continuar →</button>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════
+     SCREEN 7 — ONBOARDING 3 — Objetivo
+══════════════════════════════════════════ -->
+<div class="screen" id="s-ob3">
+  <div class="stripe"></div>
+  <div class="ob-progress" style="padding-top:20px;">
+    <div style="display:flex;align-items:center;justify-content:space-between;">
+      <button class="back-btn" onclick="goTo('s-ob2')">← Voltar</button>
+      <div style="font-family:'DM Mono',monospace;font-size:9px;letter-spacing:1px;color:var(--muted);">ETAPA 3 DE 4</div>
+    </div>
+    <div class="ob-steps">
+      <div class="ob-step done"></div>
+      <div class="ob-step done"></div>
+      <div class="ob-step active"></div>
+      <div class="ob-step"></div>
+    </div>
+  </div>
+
+  <div class="ob-content">
+    <div class="ob-header">
+      <div class="ob-step-label">Objetivo Principal</div>
+      <div class="ob-title">QUAL É SUA<br><span class="hl">META?</span></div>
+      <div class="ob-desc">Define como a IA vai <strong>calibrar suas metas</strong> calóricas, macros e recomendações de treino.</div>
+    </div>
+
+    <div class="sel-grid cols1" id="goal-grid">
+      <div class="sel-card" id="goal-cutting" onclick="selectGoal('cutting')">
+        <div class="sel-check">✓</div>
+        <div class="sel-ico">🔥</div>
+        <div class="sel-title">Cutting — Perder Gordura</div>
+        <div class="sel-sub">Déficit calórico controlado. Preservar músculo enquanto elimina gordura. BF% abaixo de 15%.</div>
+      </div>
+      <div class="sel-card" id="goal-bulking" onclick="selectGoal('bulking')">
+        <div class="sel-check">✓</div>
+        <div class="sel-ico">💪</div>
+        <div class="sel-title">Bulking — Ganhar Músculo</div>
+        <div class="sel-sub">Superávit calórico estratégico. Foco em progressão de carga e ganho de massa magra.</div>
+      </div>
+      <div class="sel-card" id="goal-recomp" onclick="selectGoal('recomp')">
+        <div class="sel-check">✓</div>
+        <div class="sel-ico">⚖️</div>
+        <div class="sel-title">Recomposição Corporal</div>
+        <div class="sel-sub">Perder gordura e ganhar músculo simultaneamente. Mais lento, mas duplamente eficiente.</div>
+      </div>
+      <div class="sel-card" id="goal-performance" onclick="selectGoal('performance')">
+        <div class="sel-check">✓</div>
+        <div class="sel-ico">⚡</div>
+        <div class="sel-title">Performance Atlética</div>
+        <div class="sel-sub">Foco em força, resistência e métricas de desempenho. Alimentação voltada para energia.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="ob-footer">
+    <button class="btn btn-primary" id="btn-ob3" onclick="nextOb(3)" disabled>Continuar →</button>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════
+     SCREEN 8 — ONBOARDING 4 — Atividade + Experiência
+══════════════════════════════════════════ -->
+<div class="screen" id="s-ob4">
+  <div class="stripe"></div>
+  <div class="ob-progress" style="padding-top:20px;">
+    <div style="display:flex;align-items:center;justify-content:space-between;">
+      <button class="back-btn" onclick="goTo('s-ob3')">← Voltar</button>
+      <div style="font-family:'DM Mono',monospace;font-size:9px;letter-spacing:1px;color:var(--muted);">ETAPA 4 DE 4</div>
+    </div>
+    <div class="ob-steps">
+      <div class="ob-step done"></div>
+      <div class="ob-step done"></div>
+      <div class="ob-step done"></div>
+      <div class="ob-step active"></div>
+    </div>
+  </div>
+
+  <div class="ob-content">
+    <div class="ob-header">
+      <div class="ob-step-label">Nível & Rotina</div>
+      <div class="ob-title">SEU NÍVEL<br><span class="hl">DE TREINO.</span></div>
+      <div class="ob-desc">A IA usa isso para <strong>calibrar a intensidade</strong> das análises e sugestões de progressão.</div>
+    </div>
+
+    <div class="gap24">
+      <!-- Nível de atividade -->
+      <div>
+        <div style="font-family:'DM Mono',monospace;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:10px;">Quantas vezes treina por semana?</div>
+        <div class="gap8" id="activity-grid">
+          <div class="act-card" id="act-sed" onclick="selectActivity('sed')">
+            <div class="act-ico">🛋️</div>
+            <div class="act-info"><div class="act-title">Sedentário</div><div class="act-sub">Pouca ou nenhuma atividade física</div></div>
+            <div class="act-radio"></div>
+          </div>
+          <div class="act-card" id="act-light" onclick="selectActivity('light')">
+            <div class="act-ico">🚶</div>
+            <div class="act-info"><div class="act-title">Levemente Ativo</div><div class="act-sub">1–2 dias por semana</div></div>
+            <div class="act-radio"></div>
+          </div>
+          <div class="act-card" id="act-mod" onclick="selectActivity('mod')">
+            <div class="act-ico">🏃</div>
+            <div class="act-info"><div class="act-title">Moderadamente Ativo</div><div class="act-sub">3–4 dias por semana</div></div>
+            <div class="act-radio"></div>
+          </div>
+          <div class="act-card" id="act-heavy" onclick="selectActivity('heavy')">
+            <div class="act-ico">🏋️</div>
+            <div class="act-info"><div class="act-title">Muito Ativo</div><div class="act-sub">5–6 dias por semana</div></div>
+            <div class="act-radio"></div>
+          </div>
+          <div class="act-card" id="act-athlete" onclick="selectActivity('athlete')">
+            <div class="act-ico">🏅</div>
+            <div class="act-info"><div class="act-title">Atleta</div><div class="act-sub">2× por dia ou treino profissional</div></div>
+            <div class="act-radio"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Experiência -->
+      <div>
+        <div style="font-family:'DM Mono',monospace;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:10px;">Experiência com musculação?</div>
+        <div class="sel-grid cols2" id="exp-grid" style="grid-template-columns:1fr 1fr;">
+          <div class="sel-card" id="exp-init" onclick="selectExp('init')" style="padding:14px 12px;">
+            <div class="sel-check">✓</div>
+            <div class="sel-ico" style="font-size:22px;">🌱</div>
+            <div class="sel-title" style="font-size:13px;">Iniciante</div>
+            <div class="sel-sub" style="font-size:11px;">Menos de 1 ano</div>
+          </div>
+          <div class="sel-card" id="exp-inter" onclick="selectExp('inter')" style="padding:14px 12px;">
+            <div class="sel-check">✓</div>
+            <div class="sel-ico" style="font-size:22px;">💪</div>
+            <div class="sel-title" style="font-size:13px;">Intermediário</div>
+            <div class="sel-sub" style="font-size:11px;">1–3 anos</div>
+          </div>
+          <div class="sel-card" id="exp-adv" onclick="selectExp('adv')" style="padding:14px 12px;">
+            <div class="sel-check">✓</div>
+            <div class="sel-ico" style="font-size:22px;">⚡</div>
+            <div class="sel-title" style="font-size:13px;">Avançado</div>
+            <div class="sel-sub" style="font-size:11px;">3–6 anos</div>
+          </div>
+          <div class="sel-card" id="exp-elite" onclick="selectExp('elite')" style="padding:14px 12px;">
+            <div class="sel-check">✓</div>
+            <div class="sel-ico" style="font-size:22px;">🏆</div>
+            <div class="sel-title" style="font-size:13px;">Atleta</div>
+            <div class="sel-sub" style="font-size:11px;">6+ anos</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="ob-footer">
+    <button class="btn btn-primary" id="btn-ob4" onclick="finishOnboarding()" disabled>Criar meu perfil APEX →</button>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════
+     SCREEN 9 — WELCOME / FIRST XP
+══════════════════════════════════════════ -->
+<div class="screen" id="s-welcome">
+  <div class="stripe"></div>
+
+  <div class="welcome-bg"></div>
+  <div class="welcome-particles" id="particles"></div>
+
+  <div style="position:relative;z-index:2;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px 28px;gap:0;text-align:center;">
+
+    <!-- Level badge -->
+    <div style="margin-bottom:28px;animation:fadeInScale .6s .3s cubic-bezier(0.16,1,0.3,1) both;">
+      <div class="level-badge">
+        <div style="font-family:'Bebas Neue',sans-serif;font-size:13px;letter-spacing:2px;color:var(--muted);">NÍV.</div>
+        <div style="font-family:'Bebas Neue',sans-serif;font-size:42px;color:var(--cyan);letter-spacing:2px;line-height:1;text-shadow:0 0 20px rgba(0,204,255,.5);">01</div>
+        <div style="font-family:'DM Mono',monospace;font-size:9px;letter-spacing:2px;color:var(--muted);">BRONZE</div>
+      </div>
+    </div>
+
+    <!-- Welcome text -->
+    <div style="animation:fadeInScale .6s .5s cubic-bezier(0.16,1,0.3,1) both;margin-bottom:16px;">
+      <div style="font-family:'DM Mono',monospace;font-size:10px;letter-spacing:3px;color:var(--cyan);text-transform:uppercase;margin-bottom:10px;">Perfil Criado com Sucesso</div>
+      <div style="font-family:'Bebas Neue',sans-serif;font-size:52px;color:var(--head);letter-spacing:2px;line-height:.9;">
+        BEM-VINDO<br><span id="welcome-name" style="color:var(--cyan);">ATLETA</span>
+      </div>
+      <div style="font-size:15px;color:var(--body);margin-top:12px;line-height:1.65;font-weight:300;">
+        Seu sistema operacional de evolução física está ativo.<br>
+        <strong style="color:var(--head);">A IA já sabe quem você é.</strong> É hora de evoluir.
+      </div>
+    </div>
+
+    <!-- XP awarded -->
+    <div style="animation:fadeInScale .6s .7s cubic-bezier(0.16,1,0.3,1) both;width:100%;max-width:320px;margin-bottom:32px;">
+      <div style="background:rgba(180,255,0,.08);border:1px solid rgba(180,255,0,.25);border-radius:12px;padding:16px 20px;">
+        <div style="font-family:'DM Mono',monospace;font-size:9px;letter-spacing:2px;color:var(--muted);margin-bottom:10px;">XP CONQUISTADO</div>
+        <div style="display:flex;align-items:baseline;gap:6px;justify-content:center;margin-bottom:12px;">
+          <div style="font-family:'Bebas Neue',sans-serif;font-size:48px;color:var(--lime);letter-spacing:2px;line-height:1;" id="xp-counter">0</div>
+          <div style="font-family:'DM Mono',monospace;font-size:14px;color:var(--lime);">XP</div>
+        </div>
+        <div class="xp-track-wide"><div class="xp-fill-wide" id="xp-fill-wide"></div></div>
+        <div style="font-family:'DM Mono',monospace;font-size:9px;color:var(--muted);margin-top:6px;">100 / 1.000 XP → Nível 2</div>
+      </div>
+    </div>
+
+    <!-- First achievement -->
+    <div style="animation:fadeInScale .6s .9s cubic-bezier(0.16,1,0.3,1) both;display:flex;align-items:center;gap:12px;background:rgba(255,193,7,.07);border:1px solid rgba(255,193,7,.2);border-radius:10px;padding:12px 16px;width:100%;max-width:320px;margin-bottom:40px;">
+      <div style="font-size:28px;">🎖️</div>
+      <div style="text-align:left;">
+        <div style="font-weight:600;font-size:13px;color:var(--gold);">Primeiro Passo</div>
+        <div style="font-size:12px;color:var(--body);">Criou seu perfil APEX · +100 XP</div>
+      </div>
+      <div style="margin-left:auto;font-family:'DM Mono',monospace;font-size:9px;color:var(--gold);background:rgba(255,193,7,.1);border:1px solid rgba(255,193,7,.2);border-radius:4px;padding:3px 8px;">NOVO</div>
+    </div>
+
+  </div>
+
+  <div style="position:relative;z-index:2;padding:0 24px 40px;flex-shrink:0;">
+    <button class="btn btn-primary" onclick="goToApp()" style="animation:fadeInScale .6s 1.1s cubic-bezier(0.16,1,0.3,1) both;font-size:17px;padding:18px;">
+      Iniciar minha jornada ⚡
+    </button>
+  </div>
+
+  <style>
+    @keyframes fadeInScale {
+      from { opacity:0; transform:translateY(20px) scale(.95); }
+      to   { opacity:1; transform:translateY(0)  scale(1); }
+    }
+  </style>
+</div>
+
+</div><!-- end #app -->
+
+
+<script>
+/* ═══════════════════════════════════════════
+   STATE
+═══════════════════════════════════════════ */
+const state = {
+  gender: null,
+  goal:   null,
+  activity: null,
+  exp:    null,
+  name:   '',
+};
+
+/* ═══════════════════════════════════════════
+   NAVIGATION
+═══════════════════════════════════════════ */
+let currentScreen = 's-splash';
+
+function goTo(id, dir='forward') {
+  const prev = document.getElementById(currentScreen);
+  const next = document.getElementById(id);
+  if(!next || id === currentScreen) return;
+
+  prev.classList.remove('active');
+  prev.classList.add(dir === 'forward' ? 'exit-left' : 'exit-right');
+
+  next.style.transform = dir === 'forward' ? 'translateY(10px)' : 'translateY(-10px)';
+  next.style.opacity = '0';
+
+  requestAnimationFrame(() => {
+    next.classList.add('active');
+    next.style.transform = '';
+    next.style.opacity = '';
+  });
+
+  setTimeout(() => { prev.classList.remove('exit-left','exit-right'); }, 350);
+  currentScreen = id;
+}
+
+/* ═══════════════════════════════════════════
+   SPLASH
+═══════════════════════════════════════════ */
+const splashMsgs = [
+  'INICIALIZANDO SISTEMA',
+  'CARREGANDO MÓDULO IA',
+  'CALIBRANDO PROTOCOLOS',
+  'ATIVANDO APEX ENGINE',
+  'PRONTO',
+];
+let splashPct = 0;
+const splashBar = document.getElementById('splash-bar');
+const splashMsg = document.getElementById('splash-msg');
+
+function runSplash() {
+  const interval = setInterval(() => {
+    splashPct += Math.random() * 18 + 8;
+    if (splashPct >= 100) { splashPct = 100; clearInterval(interval); }
+
+    splashBar.style.width = splashPct + '%';
+    const idx = Math.min(Math.floor(splashPct / 25), splashMsgs.length - 1);
+    splashMsg.textContent = splashMsgs[idx];
+
+    if (splashPct >= 100) {
+      setTimeout(() => goTo('s-login'), 400);
+    }
+  }, 120);
+}
+setTimeout(runSplash, 300);
+
+/* ═══════════════════════════════════════════
+   PASSWORD
+═══════════════════════════════════════════ */
+function togglePwd(id, el) {
+  const input = document.getElementById(id);
+  if (input.type === 'password') {
+    input.type = 'text'; el.textContent = '🙈';
+  } else {
+    input.type = 'password'; el.textContent = '👁';
+  }
+}
+
+function checkPwdStrength(input) {
+  const v = input.value;
+  const bars = [document.getElementById('ps-1'), document.getElementById('ps-2'),
+                document.getElementById('ps-3'), document.getElementById('ps-4')];
+  const label = document.getElementById('pwd-label');
+  bars.forEach(b => { b.className = 'pwd-bar'; });
+
+  let score = 0;
+  if (v.length >= 8)  score++;
+  if (/[A-Z]/.test(v)) score++;
+  if (/[0-9]/.test(v)) score++;
+  if (/[^A-Za-z0-9]/.test(v)) score++;
+
+  const levels = [
+    {cls:'w', label:'FRACA'},
+    {cls:'m', label:'RAZOÁVEL'},
+    {cls:'s', label:'BOA'},
+    {cls:'s', label:'FORTE ✓'},
+  ];
+  for (let i = 0; i < score; i++) {
+    bars[i].classList.add(levels[Math.min(score-1,3)].cls);
+  }
+  label.textContent = score > 0 ? levels[Math.min(score-1,3)].label : 'FORÇA DA SENHA';
+}
+
+/* ═══════════════════════════════════════════
+   VALIDATION
+═══════════════════════════════════════════ */
+function validateEmail(email) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+function showErr(id, msg) {
+  const el = document.getElementById(id);
+  if (msg) el.textContent = '⚠ ' + msg;
+  el.classList.add('show');
+}
+function hideErr(id) {
+  document.getElementById(id).classList.remove('show');
+}
+
+/* ═══════════════════════════════════════════
+   LOGIN
+═══════════════════════════════════════════ */
+function doLogin() {
+  const email = document.getElementById('login-email').value.trim();
+  const pwd   = document.getElementById('login-pwd').value;
+  let ok = true;
+  hideErr('login-email-err'); hideErr('login-pwd-err');
+
+  if (!validateEmail(email)) { showErr('login-email-err','Insira um email válido'); ok=false; }
+  if (pwd.length < 4) { showErr('login-pwd-err','Insira sua senha'); ok=false; }
+  if (!ok) return;
+
+  // Simulate login → go to app (prototype)
+  goTo('s-ob1');
+}
+
+function doGoogleLogin() {
+  // Prototype: skip to onboarding
+  goTo('s-ob1');
+}
+
+/* ═══════════════════════════════════════════
+   REGISTER
+═══════════════════════════════════════════ */
+function doRegister() {
+  const email = document.getElementById('reg-email').value.trim();
+  const pwd   = document.getElementById('reg-pwd').value;
+  const pwd2  = document.getElementById('reg-pwd2').value;
+  let ok = true;
+  hideErr('reg-email-err'); hideErr('reg-pwd-err'); hideErr('reg-pwd2-err');
+
+  if (!validateEmail(email)) { showErr('reg-email-err','Insira um email válido'); ok=false; }
+  if (pwd.length < 8) { showErr('reg-pwd-err','Mínimo 8 caracteres'); ok=false; }
+  if (pwd !== pwd2) { showErr('reg-pwd2-err','As senhas não coincidem'); ok=false; }
+  if (!ok) return;
+
+  goTo('s-ob1');
+}
+
+/* ═══════════════════════════════════════════
+   FORGOT
+═══════════════════════════════════════════ */
+function doForgot() {
+  const email = document.getElementById('forgot-email').value.trim();
+  if (!validateEmail(email)) return;
+  document.getElementById('forgot-success').style.display = 'block';
+  setTimeout(() => goTo('s-login'), 2500);
+}
+
+/* ═══════════════════════════════════════════
+   ONBOARDING — GENDER
+═══════════════════════════════════════════ */
+function selectGender(g) {
+  state.gender = g;
+  document.querySelectorAll('.gender-card').forEach(c => c.classList.remove('selected'));
+  document.getElementById(g === 'M' ? 'gc-m' : 'gc-f').classList.add('selected');
+  updateTMB();
+}
+
+/* ═══════════════════════════════════════════
+   NUM STEPPER
+═══════════════════════════════════════════ */
+function changeNum(id, delta, min, max, type='int', decimals=0) {
+  const el = document.getElementById(id);
+  let val = parseFloat(el.textContent) || 0;
+  val = Math.min(max, Math.max(min, val + delta));
+  el.textContent = decimals ? val.toFixed(decimals) : Math.round(val);
+  if (id === 'ob-peso' || id === 'ob-altura' || id === 'ob-bf') updateTMB();
+}
+
+/* ═══════════════════════════════════════════
+   TMB LIVE CALCULATOR (Mifflin-St Jeor)
+═══════════════════════════════════════════ */
+function updateTMB() {
+  const peso   = parseFloat(document.getElementById('ob-peso')?.textContent) || 82;
+  const altura = parseFloat(document.getElementById('ob-altura')?.textContent) || 178;
+  const bf     = parseFloat(document.getElementById('ob-bf')?.textContent) || 16;
+  const age    = parseInt(document.getElementById('ob-age')?.textContent) || 27;
+  const isMale = state.gender !== 'F';
+
+  let tmb = isMale
+    ? 10 * peso + 6.25 * altura - 5 * age + 5
+    : 10 * peso + 6.25 * altura - 5 * age - 161;
+
+  const mm = peso * (1 - bf / 100);
+
+  if (document.getElementById('tmb-val')) {
+    document.getElementById('tmb-val').textContent = Math.round(tmb).toLocaleString('pt-BR');
+  }
+  if (document.getElementById('mm-val')) {
+    document.getElementById('mm-val').textContent = mm.toFixed(1);
+  }
+}
+
+/* ═══════════════════════════════════════════
+   GOAL SELECTION
+═══════════════════════════════════════════ */
+function selectGoal(g) {
+  state.goal = g;
+  document.querySelectorAll('#goal-grid .sel-card').forEach(c => c.classList.remove('selected'));
+  document.getElementById('goal-' + g).classList.add('selected');
+  document.getElementById('btn-ob3').disabled = false;
+}
+
+/* ═══════════════════════════════════════════
+   ACTIVITY SELECTION
+═══════════════════════════════════════════ */
+function selectActivity(a) {
+  state.activity = a;
+  document.querySelectorAll('#activity-grid .act-card').forEach(c => c.classList.remove('selected'));
+  document.getElementById('act-' + a).classList.add('selected');
+  checkOb4();
+}
+function selectExp(e) {
+  state.exp = e;
+  document.querySelectorAll('#exp-grid .sel-card').forEach(c => c.classList.remove('selected'));
+  document.getElementById('exp-' + e).classList.add('selected');
+  checkOb4();
+}
+function checkOb4() {
+  document.getElementById('btn-ob4').disabled = !(state.activity && state.exp);
+}
+
+/* ═══════════════════════════════════════════
+   ONBOARDING NAVIGATION
+═══════════════════════════════════════════ */
+function nextOb(step) {
+  if (step === 1) {
+    const name = document.getElementById('ob-name').value.trim();
+    hideErr('ob-name-err');
+    if (!name) { showErr('ob-name-err','Insira seu nome'); return; }
+    if (!state.gender) { alert('Selecione o sexo biológico'); return; }
+    state.name = name;
+    goTo('s-ob2');
+  } else if (step === 2) {
+    goTo('s-ob3');
+  } else if (step === 3) {
+    if (!state.goal) return;
+    goTo('s-ob4');
+  }
+}
+
+/* ═══════════════════════════════════════════
+   FINISH ONBOARDING → WELCOME
+═══════════════════════════════════════════ */
+function finishOnboarding() {
+  if (!state.activity || !state.exp) return;
+
+  // Set welcome name
+  const firstName = state.name.split(' ')[0].toUpperCase() || 'ATLETA';
+  document.getElementById('welcome-name').textContent = firstName;
+
+  goTo('s-welcome');
+
+  // Animate XP counter
+  setTimeout(() => {
+    animateXP(0, 100, 1200);
+    setTimeout(() => {
+      document.getElementById('xp-fill-wide').style.width = '10%';
+      spawnParticles();
+    }, 300);
+  }, 600);
+}
+
+function animateXP(from, to, duration) {
+  const el = document.getElementById('xp-counter');
+  const start = performance.now();
+  function step(now) {
+    const progress = Math.min((now - start) / duration, 1);
+    const ease = 1 - Math.pow(1 - progress, 3);
+    el.textContent = Math.round(from + (to - from) * ease);
+    if (progress < 1) requestAnimationFrame(step);
+    else showXPFloat();
+  }
+  requestAnimationFrame(step);
+}
+
+function showXPFloat() {
+  const el = document.createElement('div');
+  el.className = 'xp-float';
+  el.textContent = '+100 XP';
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 1500);
+}
+
+function spawnParticles() {
+  const container = document.getElementById('particles');
+  const colors = ['var(--cyan)','var(--lime)','var(--viol)','var(--gold)'];
+  for (let i = 0; i < 24; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    const size = Math.random() * 5 + 2;
+    p.style.cssText = `
+      width:${size}px; height:${size}px;
+      background:${colors[Math.floor(Math.random()*colors.length)]};
+      left:${Math.random()*100}%;
+      bottom:-10px;
+      animation-duration:${Math.random()*3+2}s;
+      animation-delay:${Math.random()*1.5}s;
+    `;
+    container.appendChild(p);
+    setTimeout(() => p.remove(), 6000);
+  }
+}
+
+/* ═══════════════════════════════════════════
+   GO TO APP
+═══════════════════════════════════════════ */
+function goToApp() {
+  // In production: navigate to /dashboard/profile
+  // Prototype: show alert
+  alert('🚀 Indo para o Perfil APEX!\n\nEm produção, aqui seria o redirect para /dashboard/profile');
+}
+
+/* ═══════════════════════════════════════════
+   INIT
+═══════════════════════════════════════════ */
+// Pre-calculate TMB on ob2 load
+document.getElementById('s-ob2').addEventListener('transitionend', updateTMB);
+updateTMB();
+</script>
+</body>
+</html>

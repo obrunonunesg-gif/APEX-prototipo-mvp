@@ -1,0 +1,1364 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>APEX // Evolution System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@300;400;500;600&family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet">
+<!-- Three.js r160 + GLTFLoader (jsDelivr CDN, ES modules) -->
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const MODEL_URL = 'male-base.glb';
+const SPIN_SPEED = 2.4;
+const DRAG_SENS = 0.014;
+
+let scene, camera, renderer, bodyPivot;
+let yaw = 0;
+let spinDir = 0;
+let rafId = 0;
+let lastT = 0;
+let touchStartX = 0;
+let touchStartYaw = 0;
+let touchDragging = false;
+
+function applyCyberMaterials(root) {
+  root.traverse((child) => {
+    if (!child.isMesh || !child.geometry) return;
+    child.material = new THREE.MeshBasicMaterial({
+      color: 0x00ccff,
+      wireframe: true,
+      transparent: true,
+      opacity: 0.78,
+    });
+    const edges = new THREE.EdgesGeometry(child.geometry, 28);
+    const glow = new THREE.LineSegments(
+      edges,
+      new THREE.LineBasicMaterial({ color: 0xb4ff00, transparent: true, opacity: 0.32 })
+    );
+    child.add(glow);
+  });
+}
+
+function fitModel(model) {
+  const box = new THREE.Box3().setFromObject(model);
+  const center = box.getCenter(new THREE.Vector3());
+  const size = box.getSize(new THREE.Vector3());
+  const maxDim = Math.max(size.x, size.y, size.z) || 1;
+  model.position.sub(center);
+  model.scale.setScalar(1.75 / maxDim);
+}
+
+function resizeRenderer(container) {
+  if (!renderer || !camera || !container) return;
+  const w = container.clientWidth;
+  const h = container.clientHeight;
+  if (w < 1 || h < 1) return;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+
+function renderLoop(t) {
+  rafId = requestAnimationFrame(renderLoop);
+  const dt = lastT ? Math.min((t - lastT) / 1000, 0.05) : 0;
+  lastT = t;
+  if (spinDir !== 0) yaw += spinDir * SPIN_SPEED * dt;
+  if (bodyPivot) bodyPivot.rotation.y = yaw;
+  if (renderer && scene && camera) renderer.render(scene, camera);
+}
+
+function initApexBody3D() {
+  if (renderer) return;
+  const container = document.querySelector('#panel-perfil .silhouette');
+  const frame = document.getElementById('main-photo-frame');
+  if (!container) return;
+
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
+  camera.position.set(0, 0.05, 2.35);
+
+  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setClearColor(0x07090d, 0);
+  container.appendChild(renderer.domElement);
+  resizeRenderer(container);
+
+  const hemi = new THREE.HemisphereLight(0x00ccff, 0x0a0f16, 0.55);
+  scene.add(hemi);
+  const rim = new THREE.PointLight(0xb4ff00, 0.45, 8);
+  rim.position.set(1.2, 1.5, 2);
+  scene.add(rim);
+
+  bodyPivot = new THREE.Group();
+  scene.add(bodyPivot);
+
+  const loader = new GLTFLoader();
+  loader.load(
+    MODEL_URL,
+    (gltf) => {
+      const model = gltf.scene;
+      applyCyberMaterials(model);
+      fitModel(model);
+      bodyPivot.add(model);
+    },
+    undefined,
+    (err) => console.error('APEX 3D: falha ao carregar male-base.glb', err)
+  );
+
+  if (!rafId) renderLoop(0);
+
+  const ro = new ResizeObserver(() => resizeRenderer(container));
+  ro.observe(container);
+
+  document.querySelectorAll('#panel-perfil .rotate-btn').forEach((btn) => {
+    const dir = Number(btn.dataset.rotate) || 0;
+    const pressOn = (e) => {
+      e.preventDefault();
+      spinDir = dir;
+      btn.classList.add('is-pressed');
+    };
+    const pressOff = () => {
+      spinDir = 0;
+      btn.classList.remove('is-pressed');
+    };
+    btn.addEventListener('mousedown', pressOn);
+    btn.addEventListener('mouseup', pressOff);
+    btn.addEventListener('mouseleave', pressOff);
+    btn.addEventListener('touchstart', pressOn, { passive: false });
+    btn.addEventListener('touchend', pressOff);
+    btn.addEventListener('touchcancel', pressOff);
+  });
+
+  if (frame) {
+    frame.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1) return;
+      touchDragging = true;
+      touchStartX = e.touches[0].clientX;
+      touchStartYaw = yaw;
+      spinDir = 0;
+    }, { passive: true });
+    frame.addEventListener('touchmove', (e) => {
+      if (!touchDragging || e.touches.length !== 1) return;
+      const dx = e.touches[0].clientX - touchStartX;
+      yaw = touchStartYaw + dx * DRAG_SENS;
+      if (bodyPivot) bodyPivot.rotation.y = yaw;
+    }, { passive: true });
+    frame.addEventListener('touchend', () => { touchDragging = false; }, { passive: true });
+    frame.addEventListener('touchcancel', () => { touchDragging = false; }, { passive: true });
+  }
+
+  window.ApexBody3D = {
+    getYaw: () => yaw,
+    setYaw: (v) => { yaw = v; if (bodyPivot) bodyPivot.rotation.y = yaw; },
+    resize: () => resizeRenderer(container),
+  };
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initApexBody3D);
+} else {
+  initApexBody3D();
+}
+</script>
+<style>
+/* ═══════════════════════════════════════
+   TOKENS E ESTILOS GLOBAIS DA SPA
+═══════════════════════════════════════ */
+:root {
+  --ink:      #07090D;
+  --deep:     #0A0F16;
+  --surface:  #0F161F;
+  --card:     #141C27;
+  --rim:      #1A2435;
+  --rim2:     #223040;
+  --electric: #00CCFF;
+  --pulse:    #B4FF00;
+  --ember:    #FF5C00;
+  --frost:    #4DAAFF;
+  --candy:    #FF3CAC;
+  --gold:     #FFC107;
+  --ok:       #00E5A0;
+  --body:     #8BA0B8;
+  --soft:     #A9C2E0;
+  --head:     #E8F4FF;
+  --f-black:  'Archivo Black', sans-serif;
+  --f-mono:   'Fira Code', monospace;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html, body { width: 100%; max-width: 100%; height: 100%; overflow: hidden; margin: 0; padding: 0; background: var(--ink); color: var(--body); font-family: 'Archivo', sans-serif; font-size: 14px; }
+body::before {
+  content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background: 
+    radial-gradient(ellipse 60% 50% at 30% -5%, rgba(0,204,255,.07) 0%, transparent 60%),
+    radial-gradient(ellipse 40% 50% at 85% 80%, rgba(180,255,0,.04) 0%, transparent 55%),
+    radial-gradient(ellipse 35% 40% at 5%  90%, rgba(255,92,0,.03)  0%, transparent 50%);
+}
+body::after {
+  content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 999;
+  background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,.022) 2px, rgba(0,0,0,.022) 4px);
+}
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-thumb { background: var(--rim2); border-radius: 2px; }
+::-webkit-scrollbar-track { background: transparent; }
+/* Estrutura do App Mobile-First */
+.apex-app { position: relative; z-index: 1; display: flex; flex-direction: column; width: 100%; max-width: 100%; height: 100dvh; margin: 0; background: var(--ink); overflow: hidden; }
+/* Header Fluido (Rola junto com o conteúdo do frame) */
+.apex-header { position: relative; height: 4rem; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 1.25rem; border-bottom: 1px solid var(--rim); background: var(--ink); z-index: 50; overflow: hidden; }
+.apex-header .stripe { position: absolute; top: 0; left: 0; right: 0; height: 3px; z-index: 1; background: linear-gradient(90deg, var(--electric), var(--pulse), var(--ember), var(--candy)); }
+.apex-logo { font-family: var(--f-black); font-size: 1.125rem; font-weight: 900; letter-spacing: .04em; line-height: 1; display: inline-flex; align-items: baseline; }
+.apex-logo-ap { color: #FFFFFF; }
+.apex-logo-ex { color: var(--electric); }
+.apex-ver { font-family: var(--f-mono); font-size: 10px; color: var(--soft); margin-left: .5rem; }
+.apex-sync { display: flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 999px; background: rgba(0,204,255,.08); border: 1px solid rgba(0,204,255,.2); }
+.apex-sync-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--electric); animation: lp 1.5s infinite; }
+.apex-sync-txt { font-family: var(--f-mono); font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: var(--electric); }
+@keyframes lp { 0%,100% { box-shadow: 0 0 0 0 rgba(0,204,255,.45) } 50% { box-shadow: 0 0 0 4px rgba(0,204,255,0) } }
+/* Container Isolado de Painéis */
+.apex-frames { flex: 1; position: relative; min-height: 0; background: var(--ink); overflow: hidden; }
+.tab-panel { position: absolute; inset: 0; width: 100%; height: 100%; background: var(--ink); opacity: 0; pointer-events: none; transition: opacity .15s ease; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.tab-panel.is-active { opacity: 1; pointer-events: auto; }
+/* Navegação Rodapé */
+.apex-nav { flex-shrink: 0; min-height: 5rem; height: auto; padding: 11px 0 calc(11px + env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: space-around; border-top: 1px solid var(--rim); background: rgba(7,9,13,.96); backdrop-filter: blur(16px); z-index: 50; position: relative; box-sizing: border-box; }
+.apex-nav::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px; background: linear-gradient(90deg, transparent, rgba(0,204,255,.15), rgba(180,255,0,.1), transparent); }
+.nav-btn { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; padding: 2px 4px; border: none; background: transparent; cursor: pointer; font-family: var(--f-mono); font-size: 10px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--soft); transition: color .15s; min-width: 0; max-height: 100%; }
+.nav-btn.on { color: var(--electric); }
+.nav-ico { font-size: 14px; line-height: 1; width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-bottom: 5px; }
+.nav-lbl { line-height: 1.15; white-space: nowrap; font-weight: 600; text-align: center; }
+.nav-dot { width: 3px; height: 3px; margin-top: 3px; border-radius: 50%; background: var(--electric); opacity: 0; transition: opacity .15s; flex-shrink: 0; }
+.nav-btn.on .nav-dot { opacity: 1; box-shadow: 0 0 6px var(--electric); }
+/* Estilos de Bloco Reutilizáveis nas Abas */
+.panel-content-flow { display: flex; flex-direction: column; gap: 16px; padding: 1.25rem; width: 100%; }
+#panel-perfil > .panel-content-flow { padding-top: 0.5rem; gap: 14px; }
+.panel-label { font-family: var(--f-mono); font-size: 11px; letter-spacing: 2.5px; text-transform: uppercase; color: var(--head); padding-bottom: 10px; border-bottom: 1px solid var(--rim); display: flex; align-items: center; gap: 8px; margin-bottom: 12px; width: 100%; }
+.panel-label::before { content: '//'; color: var(--soft); }
+.panel-label .badge-tag { margin-left: auto; font-size: 7.5px; padding: 1px 7px; background: rgba(0,204,255,.08); border: 1px solid rgba(0,204,255,.15); color: var(--electric); border-radius: 2px; }
+.stat-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; background: rgba(255,255,255,.02); border: 1px solid transparent; border-radius: 5px; cursor: pointer; transition: all .15s; position: relative; }
+.stat-row:hover { background: rgba(0,204,255,.04); border-color: rgba(0,204,255,.15); }
+.stat-left { display: flex; align-items: center; gap: 9px; }
+.s-ic { font-size: 14px; width: 20px; text-align: center; flex-shrink: 0; }
+.s-nm { font-family: var(--f-mono); font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--soft); }
+.s-vl { font-family: var(--f-black); font-size: 15px; color: var(--head); letter-spacing: -.5px; }
+.s-un { font-size: 10px; color: var(--soft); margin-left: 2px; }
+.delta { font-size: 9px; padding: 2px 5px; border-radius: 2px; font-weight: 700; margin-left: 4px; font-family: var(--f-mono); }
+.d-up { background: rgba(180,255,0,.1); color: var(--pulse); }
+.d-dn { background: rgba(255,92,0,.1); color: var(--ember); }
+/* ═══════════════════════════════════════
+   ESTILOS DA ABA PERFIL (#panel-perfil)
+═══════════════════════════════════════ */
+#panel-perfil .identity-card { background: var(--card); border: 1px solid rgba(0,204,255,.2); border-radius: 12px; overflow: hidden; position: relative; width: 100%; }
+#panel-perfil .identity-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: linear-gradient(90deg, var(--electric), var(--pulse)); }
+#panel-perfil .id-head { padding: 18px 16px 14px; background: linear-gradient(135deg, rgba(0,204,255,.07), rgba(180,255,0,.03)); border-bottom: 1px solid var(--rim); display: flex; align-items: center; gap: 12px; }
+#panel-perfil .id-avatar { width: 50px; height: 50px; border-radius: 50%; flex-shrink: 0; background: linear-gradient(135deg, rgba(0,204,255,.3), rgba(180,255,0,.2)); border: 2px solid rgba(0,204,255,.25); display: flex; align-items: center; justify-content: center; font-family: var(--f-black); font-size: 22px; color: var(--head); box-shadow: 0 0 16px rgba(0,204,255,.15); position: relative; }
+#panel-perfil .id-online { position: absolute; bottom: 0; right: 0; width: 11px; height: 11px; border-radius: 50%; background: var(--pulse); border: 2px solid var(--card); animation: lp 1.5s infinite; }
+#panel-perfil .id-info { flex: 1; min-width: 0; }
+#panel-perfil .id-name { font-family: var(--f-black); font-size: 16px; color: var(--head); letter-spacing: -1px; line-height: 1; margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Fonte reduzida em 1px para refinamento estético */
+#panel-perfil .id-line-meta { color: var(--electric); font-weight: 600; font-family: var(--f-mono); font-size: 12px; letter-spacing: 0; line-height: 1.45; }
+#panel-perfil .id-age-num { letter-spacing: -0.12em; }
+#panel-perfil .id-age-suf { margin-left: -0.14em; letter-spacing: 0; }
+#panel-perfil .premium-tag-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; width: 100%; }
+#panel-perfil .premium-tag { padding: 3px 10px; border-radius: 6px; font-family: var(--f-mono); font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; display: inline-flex; align-items: center; }
+#panel-perfil .tag-goal { background: rgba(255,92,0,.15); border: 1px solid rgba(255,92,0,.3); color: var(--ember); }
+#panel-perfil .tag-hiper { background: rgba(0,204,255,.15); border: 1px solid rgba(0,204,255,.3); color: var(--electric); }
+#panel-perfil .tag-level { background: rgba(255,193,7,.15); border: 1px solid rgba(255,193,7,.3); color: var(--gold); }
+#panel-perfil .tag-streak { background: rgba(180,255,0,.15); border: 1px solid rgba(180,255,0,.3); color: var(--pulse); }
+#panel-perfil .id-xp { padding: 12px 16px; border-bottom: 1px solid var(--rim); }
+#panel-perfil .xp-top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+#panel-perfil .xp-level { font-family: var(--f-black); font-size: 12px; color: var(--head); letter-spacing: -.5px; }
+#panel-perfil .xp-nums { font-family: var(--f-mono); font-size: 10.5px; color: var(--pulse); }
+#panel-perfil .xp-nums strong { color: var(--pulse); font-weight: 600; }
+#panel-perfil .xp-track { height: 5px; background: rgba(255,255,255,.05); border-radius: 1px; overflow: hidden; position: relative; }
+#panel-perfil .xp-fill { height: 100%; border-radius: 1px; background: linear-gradient(90deg, rgba(0,204,255,.4), var(--electric)); position: relative; }
+#panel-perfil .xp-fill::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,.25), transparent); animation: shimmer 2.5s linear infinite; }
+@keyframes shimmer { from { transform: translateX(-100%) } to { transform: translateX(100%) } }
+#panel-perfil .xp-fill::after { content: ''; position: absolute; right: 0; top: 0; bottom: 0; width: 3px; background: var(--electric); filter: blur(2px); }
+#panel-perfil .photo-section { width: 100%; }
+#panel-perfil .photo-hist-strip { display: none; width: 100%; }
+#panel-perfil .photo-hist-strip.is-visible { display: block; }
+#panel-perfil .photo-hist-strip .comp-strip { width: 100%; }
+#panel-perfil .sub-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; width: 100%; }
+#panel-perfil .sub-tab { flex: 1 1 calc(25% - 4px); min-width: 0; padding: 6px 4px; border-radius: 3px; font-family: var(--f-mono); font-size: 9px; letter-spacing: .65px; text-transform: uppercase; border: 1px solid var(--rim); color: var(--soft); cursor: pointer; transition: all .18s; text-align: center; background: transparent; }
+#panel-perfil .sub-tab.on { background: rgba(0,204,255,.08); border-color: rgba(0,204,255,.25); color: var(--electric); font-weight: 600; }
+#panel-perfil .pf-sub-panel { display: none; width: 100%; flex-direction: column; gap: 12px; animation: pfFade .2s ease; }
+#panel-perfil .pf-sub-panel.is-active { display: flex; }
+@keyframes pfFade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+#panel-perfil .photo-month-selector { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-bottom: 8px; }
+#panel-perfil .month-nav-btn { background: transparent; border: none; color: var(--body); font-size: 14px; cursor: pointer; padding: 0 4px; }
+#panel-perfil .month-nav-btn:hover { color: var(--electric); }
+#panel-perfil .month-current-title { text-align: center; }
+#panel-perfil .month-current-title .m-main { font-family: var(--f-mono); font-size: 11px; color: var(--head); font-weight: 600; text-transform: uppercase; }
+#panel-perfil .month-current-title .m-sub { font-size: 9px; color: var(--soft); margin-top: 1px; }
+#panel-perfil .photo-frame-wrap { position: relative; width: 100%; max-width: 320px; margin: 0 auto; display: flex; justify-content: center; }
+#panel-perfil .photo-frame { width: 100%; max-width: 290px; aspect-ratio: 3/4; background: var(--card); border: 1px solid var(--rim2); border-radius: 8px; overflow: hidden; position: relative; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 40px rgba(0,204,255,.06), inset 0 0 60px rgba(0,0,0,.4); touch-action: none; user-select: none; }
+#panel-perfil .photo-rotate-nav { display: flex; align-items: center; justify-content: center; gap: 14px; width: 100%; position: relative; }
+#panel-perfil .rotate-btn { flex-shrink: 0; width: 46px; height: 46px; border-radius: 50%; background: rgba(7,9,13,.85); border: 1px solid var(--rim2); color: var(--soft); cursor: pointer; display: flex; align-items: center; justify-content: center; z-index: 5; backdrop-filter: blur(4px); box-shadow: 0 4px 10px rgba(0,0,0,0.4); -webkit-tap-highlight-color: transparent; outline: none; transition: none; }
+#panel-perfil .rotate-btn .rotate-icon { display: inline-block; font-size: 26px; font-weight: 700; line-height: 1; transform: rotate(180deg); color: var(--soft); transition: none; pointer-events: none; }
+#panel-perfil .rotate-btn.is-pressed { border-color: rgba(0,204,255,.55); background: rgba(0,204,255,.14); }
+#panel-perfil .rotate-btn.is-pressed .rotate-icon { color: var(--electric); }
+#panel-perfil .silhouette { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
+#panel-perfil .silhouette canvas { display: block; width: 100% !important; height: 100% !important; }
+#panel-perfil .upload-circle-fixed { position: absolute; bottom: 12px; right: 12px; width: 34px; height: 34px; border-radius: 50%; background: var(--card); border: 1px solid rgba(0,204,255,.3); display: flex; align-items: center; justify-content: center; font-size: 14px; cursor: pointer; transition: all .2s; box-shadow: 0 4px 12px rgba(0,0,0,.5); z-index: 10; line-height: 1; text-align: center; }
+#panel-perfil .upload-circle-fixed:hover { background: rgba(0,204,255,.12); transform: scale(1.08); }
+#panel-perfil .mini-sil { width: 50%; height: 80%; opacity: .15; background: radial-gradient(ellipse at 50% 30%, var(--head) 0%, transparent 70%); }
+#panel-perfil .mini-chart { height: 52px; background: rgba(255,255,255,.02); border: 1px solid var(--rim); border-radius: 5px; padding: 6px 8px 0; display: flex; align-items: flex-end; gap: 3px; position: relative; overflow: hidden; cursor: pointer; transition: border-color .15s; }
+#panel-perfil .mini-chart:hover { border-color: rgba(0,204,255,.2); }
+#panel-perfil .mini-chart::before { content: attr(data-label); position: absolute; top: 5px; left: 8px; font-family: var(--f-mono); font-size: 7px; letter-spacing: 2px; color: var(--soft); text-transform: uppercase; }
+#panel-perfil .mc-bar { flex: 1; border-radius: 2px 2px 0 0; min-height: 2px; background: rgba(0,204,255,.15); }
+#panel-perfil .mc-bar.cur { background: var(--electric); box-shadow: 0 0 6px rgba(0,204,255,.35); }
+#panel-perfil .muscle-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; width: 100%; }
+#panel-perfil .muscle-slot { background: var(--card); border: 1px solid var(--rim); border-radius: 8px; padding: 12px 8px; cursor: pointer; transition: all .2s; text-align: center; position: relative; overflow: hidden; }
+#panel-perfil .muscle-slot:hover { border-color: rgba(0,204,255,.3); background: rgba(0,204,255,.04); transform: translateY(-1px); }
+#panel-perfil .muscle-slot.trained { border-color: rgba(0,204,255,.18); }
+#panel-perfil .muscle-slot.needs-work { border-color: rgba(255,92,0,.18); }
+#panel-perfil .muscle-ico { font-size: 20px; margin-bottom: 4px; }
+#panel-perfil .muscle-name { font-family: var(--f-mono); font-size: 8px; letter-spacing: .8px; text-transform: uppercase; color: var(--soft); }
+#panel-perfil .muscle-score { position: absolute; top: 5px; right: 5px; font-family: var(--f-black); font-size: 9px; padding: 1px 5px; border-radius: 2px; }
+#panel-perfil .ms-good { background: rgba(180,255,0,.1); color: var(--pulse); }
+#panel-perfil .ms-avg { background: rgba(255,193,7,.1); color: var(--gold); }
+#panel-perfil .ms-low { background: rgba(255,92,0,.1); color: var(--ember); }
+#panel-perfil .comp-versus { display: flex; gap: 10px; justify-content: center; align-items: flex-start; flex-wrap: wrap; }
+#panel-perfil .comp-side { text-align: center; flex: 1; min-width: 120px; max-width: 150px; }
+#panel-perfil .comp-mini-frame { width: 100%; aspect-ratio: 3/4; background: var(--card); border: 1px solid var(--rim2); border-radius: 8px; overflow: hidden; position: relative; display: flex; align-items: center; justify-content: center; }
+#panel-perfil .comp-mini-frame.current { border-color: rgba(0,204,255,.35); box-shadow: 0 0 20px rgba(0,204,255,.12); }
+#panel-perfil .comp-arrow-mid { display: flex; align-items: center; padding-top: 40px; font-family: var(--f-black); font-size: 20px; color: var(--electric); }
+#panel-perfil .comp-stats-box { background: rgba(180,255,0,.06); border: 1px solid rgba(180,255,0,.18); border-radius: 8px; padding: 12px 14px; margin-top: 4px; }
+#panel-perfil .comp-stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; margin-top: 8px; }
+#panel-perfil .metrics-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; width: 100%; }
+#panel-perfil .metric-mini { background: var(--card); border: 1px solid var(--rim); border-radius: 6px; padding: 8px 6px; text-align: center; cursor: pointer; transition: all .15s; }
+#panel-perfil .metric-mini:hover { border-color: rgba(0,204,255,.3); background: rgba(0,204,255,.04); }
+#panel-perfil .mm-val { font-family: var(--f-black); font-size: 14px; color: var(--head); letter-spacing: -1px; line-height: 1; }
+#panel-perfil .mm-lbl { font-family: var(--f-mono); font-size: 7px; color: var(--soft); letter-spacing: 1px; text-transform: uppercase; margin-top: 3px; }
+#panel-perfil .mm-delta { font-size: 8px; margin-top: 2px; }
+/* Popup System */
+.overlay { position: fixed; inset: 0; z-index: 600; background: rgba(0,0,0,.75); backdrop-filter: blur(6px); display: none; align-items: flex-end; justify-content: center; padding: 0; }
+.overlay.show { display: flex; }
+.popup { width: 100%; max-width: 100%; max-height: 88vh; background: var(--deep); border: 1px solid var(--rim2); border-top: 1px solid rgba(0,204,255,.2); border-radius: 16px 16px 0 0; overflow: hidden; animation: slideUp .28s cubic-bezier(0.16,1,0.3,1); display: flex; flex-direction: column; }
+@keyframes slideUp { from { transform: translateY(100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+.popup-drag { width: 36px; height: 4px; border-radius: 2px; background: var(--rim2); margin: 10px auto 0; flex-shrink: 0; }
+.popup-header { padding: 14px 18px 12px; border-bottom: 1px solid var(--rim); display: flex; align-items: center; gap: 12px; flex-shrink: 0; background: linear-gradient(90deg, rgba(0,204,255,.05), transparent); }
+.pp-icon { width: 42px; height: 42px; border-radius: 8px; flex-shrink: 0; background: rgba(255,255,255,.04); border: 1px solid var(--rim2); display: flex; align-items: center; justify-content: center; font-size: 20px; }
+.pp-title { font-family: var(--f-black); font-size: 18px; color: var(--head); letter-spacing: -1px; line-height: 1; }
+.pp-sub { font-family: var(--f-mono); font-size: 8.5px; color: var(--electric); letter-spacing: 1.5px; text-transform: uppercase; margin-top: 3px; }
+.pp-close { margin-left: auto; width: 28px; height: 28px; border-radius: 6px; background: rgba(255,80,80,.08); border: 1px solid rgba(255,80,80,.2); display: flex; align-items: center; justify-content: center; font-size: 12px; color: #ff7070; cursor: pointer; flex-shrink: 0; }
+.popup-body { overflow-y: auto; flex: 1; padding: 16px 18px 28px; }
+.popup-body::-webkit-scrollbar { width: 2px; }
+.popup-body::-webkit-scrollbar-thumb { background: var(--rim2); }
+.pp-sec { margin-bottom: 18px; }
+.pp-sec-title { font-family: var(--f-mono); font-size: 8.5px; letter-spacing: 2px; text-transform: uppercase; color: var(--soft); padding-bottom: 7px; margin-bottom: 10px; border-bottom: 1px solid var(--rim); display: flex; align-items: center; gap: 7px; }
+.pp-sec-title::before { content: '//'; color: var(--rim2); }
+.ai-insight { background: linear-gradient(135deg, rgba(139,92,246,.08), rgba(0,204,255,.04)); border: 1px solid rgba(139,92,246,.25); border-radius: 10px; padding: 13px 15px; margin-bottom: 14px; }
+.ai-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.ai-ico { width: 24px; height: 24px; border-radius: 5px; background: rgba(139,92,246,.15); border: 1px solid rgba(139,92,246,.3); display: flex; align-items: center; justify-content: center; font-size: 12px; flex-shrink: 0; }
+.ai-lbl { font-family: var(--f-mono); font-size: 8.5px; color: #8B5CF6; letter-spacing: 1.5px; text-transform: uppercase; }
+.ai-text { font-size: 12.5px; color: var(--body); line-height: 1.68; }
+.ai-text strong { color: var(--head); font-weight: 600; }
+.pp-stat { display: flex; align-items: center; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid rgba(26,36,53,.7); }
+.pp-stat:last-child { border-bottom: none; }
+.pp-stat-label { font-size: 12.5px; color: var(--body); }
+.pp-stat-val { font-family: var(--f-black); font-size: 16px; color: var(--head); letter-spacing: -.5px; }
+.pp-stat-unit { font-family: var(--f-mono); font-size: 9px; color: var(--soft); margin-left: 2px; }
+.trend-tabs { display: flex; gap: 4px; margin-bottom: 10px; }
+.trtab { flex: 1; padding: 5px 0; border-radius: 4px; text-align: center; font-family: var(--f-mono); font-size: 8.5px; letter-spacing: .5px; border: 1px solid var(--rim2); color: var(--soft); cursor: pointer; transition: all .15s; }
+.trtab.on { background: rgba(0,204,255,.08); border-color: rgba(0,204,255,.3); color: var(--electric); }
+.period-seg { display: flex; margin-bottom: 10px; border: 1px solid var(--rim2); border-radius: 6px; overflow: hidden; background: rgba(0,0,0,.2); }
+.period-btn { flex: 1; padding: 8px 6px; border: none; background: transparent; font-family: var(--f-mono); font-size: 9px; font-weight: 600; letter-spacing: .4px; text-transform: uppercase; color: var(--soft); cursor: pointer; transition: background .12s, color .12s, box-shadow .12s; }
+.period-btn + .period-btn { border-left: 1px solid var(--rim2); }
+.period-btn.on { background: rgba(0,204,255,.14); color: var(--electric); box-shadow: inset 0 0 14px rgba(0,204,255,.2); }
+.pp-chart { background: rgba(255,255,255,.02); border: 1px solid var(--rim); border-radius: 6px; padding: 10px 10px 0; }
+.pp-chart--weight { padding: 12px 8px 2px; }
+.pp-chart-lbl { font-family: var(--f-mono); font-size: 7.5px; letter-spacing: 2px; color: var(--soft); text-transform: uppercase; margin-bottom: 8px; }
+.pp-bars { display: flex; align-items: flex-end; gap: 4px; height: 48px; }
+.pp-bar { flex: 1; border-radius: 2px 2px 0 0; min-height: 3px; background: rgba(0,204,255,.15); }
+.pp-bar.hi { background: var(--electric); box-shadow: 0 0 6px rgba(0,204,255,.4); }
+.pp-bar.lime { background: var(--pulse); }
+.pp-bars-weight { display: flex; align-items: flex-end; gap: 3px; height: 128px; min-height: 128px; }
+.pp-bar-weight { flex: 1; min-width: 0; min-height: 32px; border-radius: 4px 4px 0 0; position: relative; display: flex; align-items: center; justify-content: center; transition: height .2s ease, background .2s ease; }
+.pp-bar-weight-val { font-family: var(--f-black); font-size: 8px; font-weight: 700; line-height: 1.1; text-align: center; padding: 2px 1px; z-index: 1; color: var(--ink); letter-spacing: -.3px; }
+.pp-bar-weight.bar-cat-above { background: var(--pulse); box-shadow: 0 0 10px rgba(180,255,0,.35); }
+.pp-bar-weight.bar-cat-mid { background: var(--gold); box-shadow: 0 0 8px rgba(255,193,7,.25); }
+.pp-bar-weight.bar-cat-close { background: var(--soft); box-shadow: 0 0 6px rgba(169,194,224,.2); }
+.pp-bar-weight.bar-cat-perfect { background: var(--electric); box-shadow: 0 0 10px rgba(0,204,255,.4); }
+.pp-bar-weight.bar-cat-close .pp-bar-weight-val { color: var(--ink); }
+.pp-xlabels { display: flex; gap: 4px; padding: 4px 0 8px; }
+.pp-xlabels--weight { padding: 6px 0 8px; gap: 3px; }
+.pp-xlbl { flex: 1; text-align: center; font-family: var(--f-mono); font-size: 7px; color: var(--soft); }
+.pp-xlbl--weight { font-size: 7.5px; letter-spacing: .3px; }
+.mp-row { margin-bottom: 8px; }
+.mp-head { display: flex; justify-content: space-between; margin-bottom: 4px; }
+.mp-label { font-size: 11.5px; color: var(--body); }
+.mp-val { font-family: var(--f-mono); font-size: 10px; color: var(--soft); }
+.mp-track { height: 3px; background: rgba(255,255,255,.05); border-radius: 1px; overflow: hidden; }
+.mp-fill { height: 100%; border-radius: 1px; background: linear-gradient(90deg, rgba(180,255,0,.4), var(--pulse)); }
+.mp-fill.macro-carb { background: linear-gradient(90deg, rgba(255,92,0,.4), var(--ember)); }
+.mp-fill.macro-fat { background: linear-gradient(90deg, rgba(255,193,7,.4), var(--gold)); }
+.rec-ring-large { position: relative; width: 72px; height: 72px; flex-shrink: 0; }
+.rec-ring-large svg { transform: rotate(-90deg); }
+.rrl-track { fill: none; stroke: var(--rim2); stroke-width: 4; }
+.rrl-fill { fill: none; stroke: var(--gold); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 196; stroke-dashoffset: 67; }
+.rrl-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.rrl-pct { font-family: var(--f-black); font-size: 20px; color: var(--gold); line-height: 1; }
+.rrl-lbl { font-family: var(--f-mono); font-size: 7px; color: var(--soft); }
+#panel-perfil .corner { position: absolute; width: 18px; height: 18px; border-color: rgba(0,204,255,.4); border-style: solid; }
+#panel-perfil .c-tl { top: 7px; left: 7px; border-width: 1px 0 0 1px; }
+#panel-perfil .c-tr { top: 7px; right: 7px; border-width: 1px 1px 0 0; }
+#panel-perfil .c-bl { bottom: 7px; left: 7px; border-width: 0 0 1px 1px; }
+#panel-perfil .c-br { bottom: 7px; right: 7px; border-width: 0 1px 1px 0; }
+#panel-perfil .scan-line { position: absolute; left: 0; right: 0; height: 1px; background: linear-gradient(90deg, transparent, rgba(0,204,255,.35), transparent); animation: scan 3s linear infinite; }
+@keyframes scan { from { top: -2px } to { top: 102% } }
+#panel-perfil .comp-strip-wrapper { position: relative; display: flex; align-items: center; width: 100%; }
+#panel-perfil .strip-nav-arrow { background: rgba(7,9,13,.8); border: 1px solid var(--rim); color: var(--soft); width: 20px; height: 40px; display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 5; font-size: 10px; transition: all .15s; border-radius: 4px; flex-shrink: 0; }
+#panel-perfil .strip-nav-arrow:hover { color: var(--electric); border-color: rgba(0,204,255,.3); }
+#panel-perfil .strip-arrow-left { margin-right: 4px; }
+#panel-perfil .strip-arrow-right { margin-left: 4px; }
+#panel-perfil .comp-strip { flex: 1; min-width: 0; background: rgba(10,15,22,.95); border: 1px solid var(--rim); border-radius: 8px; padding: 12px 10px; }
+#panel-perfil .comp-label { font-family: var(--f-mono); font-size: 10.5px; letter-spacing: 2px; color: var(--soft); text-transform: uppercase; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+#panel-perfil .comp-label::before { content: '//'; color: var(--rim2); }
+#panel-perfil .comp-thumbs { display: flex; gap: 7px; overflow-x: auto; }
+#panel-perfil .comp-thumbs::-webkit-scrollbar { display: none; }
+#panel-perfil .comp-thumb { flex-shrink: 0; cursor: pointer; transition: transform .15s; }
+#panel-perfil .comp-thumb:hover { transform: translateY(-2px); }
+#panel-perfil .comp-img { width: 50px; height: 63px; background: var(--card); border: 1px solid var(--rim); border-radius: 4px; display: flex; align-items: center; justify-content: center; transition: all .15s; }
+#panel-perfil .comp-thumb.active .comp-img { border-color: var(--electric); box-shadow: 0 0 10px rgba(0,204,255,.25); }
+#panel-perfil .comp-sil { width: 50%; height: 80%; opacity: .15; background: radial-gradient(ellipse at 50% 30%, var(--head) 0%, transparent 70%); }
+#panel-perfil .comp-thumb.active .comp-sil { opacity: .3; }
+#panel-perfil .comp-date { font-family: var(--f-mono); font-size: 7.5px; color: var(--soft); text-align: center; margin-top: 4px; }
+#panel-perfil .comp-thumb.active .comp-date { color: var(--electric); }
+#panel-perfil .measures-accordions { display: flex; flex-direction: column; gap: 6px; }
+#panel-perfil .muscle-group-container { display: flex; flex-direction: column; gap: 6px; }
+/* Cor mantida perfeitamente estável e uniforme ao expandir */
+#panel-perfil .muscle-group-header { background: var(--card); border: 1px solid var(--rim); border-radius: 6px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none; transition: background .15s; }
+#panel-perfil .muscle-group-title { font-family: var(--f-mono); font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--head); font-weight: 500; display: flex; align-items: center; gap: 8px; }
+#panel-perfil .muscle-group-arrow { font-size: 10px; color: var(--soft); transition: transform .2s ease; }
+#panel-perfil .muscle-group-content { display: flex; flex-direction: column; gap: 4px; max-height: 0; overflow: hidden; transition: max-height 0.25s ease-out; padding: 0; }
+#panel-perfil .muscle-group-container.expanded .muscle-group-arrow { transform: rotate(180deg); color: var(--electric); }
+#panel-perfil .muscle-group-container.expanded .muscle-group-content { max-height: 500px; padding: 4px 0 8px 0; }
+#panel-perfil .macro-ring-wrap { display: flex; align-items: center; gap: 12px; cursor: pointer; padding: 4px; border-radius: 8px; transition: background .15s; width: 100%; }
+#panel-perfil .macro-ring-wrap:hover { background: rgba(0,204,255,.04); }
+#panel-perfil .ring-outer { position: relative; width: 88px; height: 88px; flex-shrink: 0; }
+#panel-perfil .ring-outer svg { transform: rotate(-90deg); }
+#panel-perfil .rg-track { fill: none; stroke: var(--rim2); stroke-width: 6; }
+#panel-perfil .rg-prot { fill: none; stroke: var(--pulse); stroke-width: 6; stroke-dasharray: 252; }
+#panel-perfil .rg-carb { fill: none; stroke: var(--ember); stroke-width: 6; stroke-dasharray: 252; }
+#panel-perfil .rg-fat { fill: none; stroke: var(--gold); stroke-width: 6; stroke-dasharray: 252; }
+#panel-perfil .ring-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+#panel-perfil .ring-kcal { font-family: var(--f-black); font-size: 16px; line-height: 1; letter-spacing: -1px; transition: color 0.35s ease; }
+#panel-perfil .ring-kcal.kcal-zone-cold { color: var(--frost); }
+#panel-perfil .ring-kcal.kcal-zone-progress { color: #FFFFFF; }
+#panel-perfil .ring-kcal.kcal-zone-ideal { color: var(--pulse); }
+#panel-perfil .ring-kcal.kcal-zone-surplus { color: var(--candy); }
+#panel-perfil .ring-kcal-lbl { font-family: var(--f-mono); font-size: 10px; color: var(--body); letter-spacing: 1px; margin-top: 1px; text-transform: uppercase; font-weight: 600; }
+#panel-perfil .macro-legend { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+#panel-perfil .ml-row { display: flex; align-items: center; justify-content: space-between; }
+#panel-perfil .ml-dot-label { display: flex; align-items: center; gap: 6px; font-family: var(--f-mono); font-size: 11px; font-weight: 700; letter-spacing: .3px; text-transform: none; color: var(--body); }
+#panel-perfil .ml-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+#panel-perfil .ml-dot--protein { background: var(--pulse); box-shadow: 0 0 6px rgba(180,255,0,.45); }
+#panel-perfil .ml-dot--carb { background: var(--ember); box-shadow: 0 0 6px rgba(255,92,0,.4); }
+#panel-perfil .ml-dot--fat { background: var(--gold); box-shadow: 0 0 6px rgba(255,193,7,.45); }
+#panel-perfil .ml-val,
+#panel-perfil .ml-target { font-family: var(--f-black); font-size: 13.5px; letter-spacing: -.5px; }
+#panel-perfil .ml-val { color: var(--head); }
+#panel-perfil .ml-target { color: var(--body); margin-left: 0; }
+#panel-perfil .goal-card { background: linear-gradient(135deg, rgba(180,255,0,.05), rgba(0,204,255,.03)); border: 1px solid rgba(180,255,0,.18); border-radius: 8px; padding: 12px 14px; cursor: pointer; transition: border-color .15s; width: 100%; }
+#panel-perfil .goal-card:hover { border-color: rgba(180,255,0,.35); }
+#panel-perfil .goal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+#panel-perfil .goal-title { font-family: var(--f-mono); font-size: 10px; letter-spacing: 2px; color: var(--pulse); text-transform: uppercase; font-weight: 600; }
+#panel-perfil .goal-pct { font-family: var(--f-black); font-size: 14px; color: var(--pulse); }
+#panel-perfil .goal-bar { height: 3px; background: rgba(255,255,255,.05); border-radius: 1px; overflow: hidden; margin-bottom: 7px; }
+#panel-perfil .goal-fill { height: 100%; background: linear-gradient(90deg, rgba(180,255,0,.4), var(--pulse)); width: 63%; }
+#panel-perfil .goal-desc { font-size: 11px; color: var(--soft); line-height: 1.5; text-align: left; }
+#panel-perfil .goal-desc strong { color: var(--body); }
+#panel-perfil .badges-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; width: 100%; }
+#panel-perfil .badge-slot { aspect-ratio: 1; border-radius: 5px; display: flex; align-items: center; justify-content: center; font-size: 16px; cursor: pointer; transition: all .18s; border: 1px solid transparent; position: relative; }
+#panel-perfil .badge-slot.earned { background: rgba(255,255,255,.03); border-color: var(--rim); }
+#panel-perfil .badge-slot.earned:hover { border-color: var(--rim2); transform: scale(1.08); }
+#panel-perfil .badge-slot.new { background: rgba(180,255,0,.08); border-color: rgba(180,255,0,.25); box-shadow: 0 0 12px rgba(180,255,0,.15); animation: badgePulse 2s infinite; }
+@keyframes badgePulse { 0%,100% { box-shadow: 0 0 8px rgba(180,255,0,.15) } 50% { box-shadow: 0 0 20px rgba(180,255,0,.35) } }
+#panel-perfil .badge-slot.new::after { content: 'NEW'; position: absolute; top: -4px; right: -4px; font-family: var(--f-mono); font-size: 6px; background: var(--pulse); color: var(--ink); padding: 1px 3px; border-radius: 2px; font-weight: 700; }
+#panel-perfil .badge-slot.locked { opacity: .2; filter: grayscale(1); background: rgba(255,255,255,.01); border-color: rgba(255,255,255,.03); }
+#panel-perfil .badge-slot.locked:hover { opacity: .35; border-color: var(--soft); }
+#panel-perfil .meta-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; width: 100%; }
+#panel-perfil .meta-cell { background: var(--card); border: 1px solid var(--rim); border-radius: 6px; padding: 10px 12px; cursor: pointer; transition: border-color .15s; }
+#panel-perfil .meta-cell:hover { border-color: rgba(0,204,255,.25); }
+#panel-perfil .meta-val { font-family: var(--f-black); font-size: 17px; line-height: 1; letter-spacing: -1px; }
+#panel-perfil .meta-lbl { font-family: var(--f-mono); font-size: 10.5px; color: var(--body); letter-spacing: 1.5px; text-transform: uppercase; margin-top: 4px; font-weight: 600; }
+#panel-perfil .rec-card { background: var(--card); border: 1px solid var(--rim); border-radius: 8px; padding: 12px 14px; display: flex; flex-direction: column; cursor: pointer; transition: border-color .15s; width: 100%; }
+#panel-perfil .rec-card:hover { border-color: rgba(255,193,7,.3); }
+#panel-perfil .rec-card-top { display: flex; align-items: center; gap: 12px; width: 100%; }
+#panel-perfil .rec-water { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--rim); width: 100%; }
+#panel-perfil .rec-water-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+#panel-perfil .rec-water-lbl { font-family: var(--f-mono); font-size: 9.5px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--frost); font-weight: 600; display: inline-flex; align-items: center; gap: 5px; }
+#panel-perfil .rec-water-ico { font-size: 11px; line-height: 1; flex-shrink: 0; }
+#panel-perfil .rec-water-val { font-family: var(--f-black); font-size: 13px; color: var(--frost); letter-spacing: -.5px; display: inline-flex; align-items: baseline; gap: 0.35em; white-space: nowrap; }
+#panel-perfil .rec-water-val em { font-family: var(--f-black); font-size: 13px; color: var(--body); font-style: normal; font-weight: 400; margin: 0; }
+#panel-perfil .water-bar-track { height: 6px; background: rgba(255,255,255,.05); border-radius: 3px; overflow: hidden; }
+#panel-perfil .water-bar-fill { height: 100%; background: linear-gradient(90deg, rgba(77,170,255,.35), var(--frost)); border-radius: 3px; transition: width .3s ease; }
+#panel-perfil .rec-ring { position: relative; width: 46px; height: 46px; flex-shrink: 0; }
+#panel-perfil .rec-ring svg { transform: rotate(-90deg); }
+#panel-perfil .rr-track { fill: none; stroke: var(--rim2); stroke-width: 3.5; }
+#panel-perfil .rr-fill { fill: none; stroke: var(--gold); stroke-width: 3.5; stroke-linecap: round; stroke-dasharray: 120; stroke-dashoffset: 41; }
+#panel-perfil .rr-center { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+#panel-perfil .rr-num { font-family: var(--f-black); font-size: 12px; color: var(--head); line-height: 1; display: inline-flex; align-items: baseline; gap: 1px; }
+#panel-perfil .rr-pct { font-family: var(--f-mono); font-size: 8px; font-weight: 600; color: var(--soft); letter-spacing: 0; line-height: 1; }
+#panel-perfil .rec-status { font-family: var(--f-black); font-size: 13px; color: var(--gold); letter-spacing: -.5px; }
+#panel-perfil .rec-note { font-family: var(--f-mono); font-size: 13.5px; font-weight: 600; letter-spacing: 0.2px; color: #FFFFFF; margin: 0 0 4px; line-height: 1.3; }
+#panel-perfil .streak-row { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: rgba(180,255,0,.05); border: 1px solid rgba(180,255,0,.15); border-radius: 8px; cursor: pointer; transition: border-color .15s; width: 100%; }
+#panel-perfil .streak-row:hover { border-color: rgba(180,255,0,.35); }
+#panel-perfil .streak-fire { font-size: 22px; }
+#panel-perfil .streak-count { font-family: var(--f-black); font-size: 26px; color: var(--pulse); letter-spacing: -2px; line-height: 1; }
+#panel-perfil .streak-info { flex: 1; text-align: left; }
+#panel-perfil .streak-lbl { font-family: var(--f-mono); font-size: 10px; font-weight: 700; color: var(--body); letter-spacing: 1.5px; text-transform: uppercase; }
+#panel-perfil .streak-next { font-size: 11px; color: var(--body); margin-top: 2px; }
+#panel-perfil .streak-next em { color: var(--pulse); font-style: normal; font-weight: 700; }
+#panel-perfil .stat-status { font-family: var(--f-mono); font-size: 9px; font-weight: 700; color: var(--pulse); margin-left: 4px; letter-spacing: .5px; }
+#panel-perfil .id-attrs { padding: 4px 0; }
+#panel-perfil .attr-row { margin-bottom: 9px; cursor: pointer; border-radius: 4px; padding: 4px 6px; transition: background .15s; }
+#panel-perfil .attr-row:last-child { margin-bottom: 0; }
+#panel-perfil .attr-row:hover { background: rgba(0,204,255,.04); }
+#panel-perfil .attr-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+#panel-perfil .attr-name { font-family: var(--f-mono); font-size: 10.5px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--body); font-weight: 500; display: flex; align-items: center; gap: 6px; }
+#panel-perfil .attr-score { font-family: var(--f-black); font-size: 12px; }
+#panel-perfil .attr-bar { height: 3px; background: rgba(255,255,255,.05); border-radius: 1px; overflow: hidden; }
+#panel-perfil .attr-fill { height: 100%; border-radius: 1px; }
+#panel-perfil .a-str { background: linear-gradient(90deg, #c0392b, #e74c3c); }
+#panel-perfil .a-crd { background: linear-gradient(90deg, #27ae60, var(--pulse)); }
+#panel-perfil .a-dis { background: linear-gradient(90deg, var(--electric), #0099cc); }
+#panel-perfil .a-nut { background: linear-gradient(90deg, var(--ember), var(--gold)); }
+#panel-perfil .a-rec { background: linear-gradient(90deg, #8e44ad, var(--candy)); }
+/* Placeholders nativos */
+.placeholder-card { background: var(--card); border: 1px dashed var(--rim2); border-radius: 8px; padding: 24px 16px; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 160px; }
+.placeholder-ic { font-size: 28px; filter: drop-shadow(0 0 8px rgba(0,204,255,.2)); }
+.placeholder-title { font-family: var(--f-mono); font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--head); }
+.placeholder-desc { font-size: 12px; color: var(--soft); max-width: 80%; line-height: 1.4; }
+.code-box { background: rgba(0,0,0,.3); border: 1px solid var(--rim); border-radius: 4px; padding: 10px; font-family: var(--f-mono); font-size: 10px; color: var(--electric); text-align: left; width: 100%; white-space: pre-line; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="apex-app">
+  <div class="apex-frames">
+    <div id="panel-perfil" class="tab-panel is-active">
+      <header class="apex-header">
+        <div class="stripe" aria-hidden="true"></div>
+        <div style="display:flex;align-items:baseline">
+          <span class="apex-logo" aria-label="APEX"><span class="apex-logo-ap">AP</span><span class="apex-logo-ex">EX</span></span>
+          <span class="apex-ver">v1.0.0</span>
+        </div>
+        <div class="apex-sync"><div class="apex-sync-dot"></div><span class="apex-sync-txt">Synced</span></div>
+      </header>
+      <div class="panel-content-flow">
+        <div class="identity-card">
+          <div class="id-head">
+            <div class="id-avatar">L<div class="id-online"></div></div>
+            <div class="id-info">
+              <div class="id-name">LUCAS F.</div>
+              <div class="id-line-meta"><span class="id-age-num">27</span><span class="id-age-suf"> anos</span> — Mesomorfo — 1,77cm</div>
+              <div class="premium-tag-row">
+                <span class="premium-tag tag-goal">Recomposição</span>
+                <span class="premium-tag tag-hiper">Hipertrofia</span>
+              </div>
+              <div class="premium-tag-row" style="margin-top: 4px;">
+                <span class="premium-tag tag-level">GOLD Lv.23</span>
+                <span class="premium-tag tag-streak">🔥 18d</span>
+              </div>
+            </div>
+          </div>
+          <div class="id-xp">
+            <div class="xp-top">
+              <div class="xp-level">Nível 23 — Gold</div>
+              <div class="xp-nums">XP <strong>2.340</strong> / 3.000</div>
+            </div>
+            <div class="xp-track"><div class="xp-fill" style="width:78%"></div></div>
+          </div>
+        </div>
+        <div class="photo-section">
+          <div class="sub-tabs" role="tablist">
+            <button type="button" class="sub-tab on" data-pf-tab="corporal" onclick="setPfSubTab('corporal', this)">Foto Corporal</button>
+            <button type="button" class="sub-tab" data-pf-tab="evolucao" onclick="setPfSubTab('evolucao', this)">Evolução</button>
+            <button type="button" class="sub-tab" data-pf-tab="musculos" onclick="setPfSubTab('musculos', this)">Músculos</button>
+            <button type="button" class="sub-tab" data-pf-tab="comparativo" onclick="setPfSubTab('comparativo', this)">Comparativo</button>
+          </div>
+          <div class="photo-month-selector" id="photo-month-selector">
+            <button type="button" class="month-nav-btn" onclick="perfMonthNav(-1)">◀</button>
+            <div class="month-current-title">
+              <div class="m-main" id="perf-month-main">Maio 2026</div>
+              <div class="m-sub" id="perf-month-sub">Semana 3 — Registro Atual</div>
+            </div>
+            <button type="button" class="month-nav-btn" onclick="perfMonthNav(1)">▶</button>
+          </div>
+
+          <!-- Sub-aba: Foto Corporal -->
+          <div class="pf-sub-panel is-active" data-pf-tab="corporal">
+            <div class="photo-frame-wrap">
+              <div class="photo-rotate-nav">
+                <button type="button" class="rotate-btn" data-rotate="-1" aria-label="Girar esquerda"><span class="rotate-icon">↺</span></button>
+                <div class="photo-frame" id="main-photo-frame">
+                  <div class="corner c-tl"></div><div class="corner c-tr"></div>
+                  <div class="corner c-bl"></div><div class="corner c-br"></div>
+                  <div class="scan-line"></div>
+                  <div class="silhouette" id="apex-silhouette" aria-label="Modelo corporal 3D"></div>
+                  <div class="upload-circle-fixed" onclick="openPopup('upload_foto')" title="Enviar foto">📷</div>
+                </div>
+                <button type="button" class="rotate-btn" data-rotate="1" aria-label="Girar direita"><span class="rotate-icon">↻</span></button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sub-aba: Evolução -->
+          <div class="pf-sub-panel" data-pf-tab="evolucao">
+            <div class="panel-label">Progressão de Composição Corporal</div>
+            <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:14px;">
+              <div class="mini-chart" data-label="PESO (KG)" onclick="openPopup('peso')" style="height:80px">
+                <div class="mc-bar" style="height:90%"></div><div class="mc-bar" style="height:86%"></div><div class="mc-bar" style="height:88%"></div><div class="mc-bar" style="height:84%"></div><div class="mc-bar" style="height:82%"></div><div class="mc-bar" style="height:80%"></div><div class="mc-bar cur" style="height:78%"></div>
+              </div>
+              <div class="mini-chart" data-label="BF%" onclick="openPopup('bf')" style="height:80px">
+                <div class="mc-bar" style="height:88%"></div><div class="mc-bar" style="height:84%"></div><div class="mc-bar" style="height:80%"></div><div class="mc-bar" style="height:76%"></div><div class="mc-bar" style="height:72%"></div><div class="mc-bar" style="height:70%"></div><div class="mc-bar cur" style="height:66%;background:var(--ember)"></div>
+              </div>
+              <div class="mini-chart" data-label="MASSA MAGRA (KG)" onclick="openPopup('massa_magra')" style="height:80px">
+                <div class="mc-bar" style="height:60%"></div><div class="mc-bar" style="height:62%"></div><div class="mc-bar" style="height:64%"></div><div class="mc-bar" style="height:68%"></div><div class="mc-bar" style="height:72%"></div><div class="mc-bar" style="height:76%"></div><div class="mc-bar cur" style="height:80%;background:var(--pulse)"></div>
+              </div>
+            </div>
+            <div class="panel-label">Histórico de Medidas</div>
+            <div class="vitals-list">
+              <div class="stat-row" onclick="openPopup('med_peito')"><div class="stat-left"><span class="s-ic">🫁</span><span class="s-nm">Peitoral</span></div><div><span class="s-vl">102</span><span class="s-un">cm</span><span class="delta d-up">▲1.5</span></div></div>
+              <div class="stat-row" onclick="openPopup('med_braco')"><div class="stat-left"><span class="s-ic">🦾</span><span class="s-nm">Braços</span></div><div><span class="s-vl">38.5</span><span class="s-un">cm</span><span class="delta d-up">▲0.5</span></div></div>
+              <div class="stat-row" onclick="openPopup('med_cintura')"><div class="stat-left"><span class="s-ic">⬜</span><span class="s-nm">Cintura</span></div><div><span class="s-vl">82</span><span class="s-un">cm</span><span class="delta d-dn">▼2.0</span></div></div>
+              <div class="stat-row" onclick="openPopup('med_coxa')"><div class="stat-left"><span class="s-ic">🦵</span><span class="s-nm">Coxas</span></div><div><span class="s-vl">58</span><span class="s-un">cm</span><span class="delta d-up">▲1.0</span></div></div>
+            </div>
+          </div>
+
+          <!-- Sub-aba: Músculos -->
+          <div class="pf-sub-panel" data-pf-tab="musculos">
+            <div class="panel-label">Análise por Grupo Muscular <span class="badge-tag">IA ATIVA</span></div>
+            <div class="muscle-grid">
+              <div class="muscle-slot trained" onclick="openPopup('musc_costas')"><div class="muscle-score ms-good">87</div><div class="muscle-ico">🪃</div><div class="muscle-name">Costas</div></div>
+              <div class="muscle-slot trained" onclick="openPopup('musc_peito')"><div class="muscle-score ms-good">82</div><div class="muscle-ico">🛡️</div><div class="muscle-name">Peito</div></div>
+              <div class="muscle-slot trained" onclick="openPopup('musc_perna')"><div class="muscle-score ms-good">78</div><div class="muscle-ico">🦵</div><div class="muscle-name">Pernas</div></div>
+              <div class="muscle-slot trained" onclick="openPopup('musc_ombro')"><div class="muscle-score ms-avg">65</div><div class="muscle-ico">🔵</div><div class="muscle-name">Ombros</div></div>
+              <div class="muscle-slot trained" onclick="openPopup('musc_biceps')"><div class="muscle-score ms-avg">74</div><div class="muscle-ico">💪</div><div class="muscle-name">Bíceps</div></div>
+              <div class="muscle-slot trained" onclick="openPopup('musc_triceps')"><div class="muscle-score ms-avg">70</div><div class="muscle-ico">⬟</div><div class="muscle-name">Tríceps</div></div>
+              <div class="muscle-slot trained" onclick="openPopup('musc_abs')"><div class="muscle-score ms-avg">68</div><div class="muscle-ico">⬡</div><div class="muscle-name">Abdômen</div></div>
+              <div class="muscle-slot needs-work" onclick="openPopup('musc_panturrilha')"><div class="muscle-score ms-low">42</div><div class="muscle-ico">🦶</div><div class="muscle-name">Panturrilha</div></div>
+              <div class="muscle-slot needs-work" onclick="openPopup('musc_trap')"><div class="muscle-score ms-avg">58</div><div class="muscle-ico">🔺</div><div class="muscle-name">Trapézio</div></div>
+            </div>
+          </div>
+
+          <!-- Sub-aba: Comparativo -->
+          <div class="pf-sub-panel" data-pf-tab="comparativo">
+            <div class="panel-label">Comparativo Mensal</div>
+            <div class="comp-versus">
+              <div class="comp-side">
+                <div class="comp-mini-frame"><div class="mini-sil"></div><div class="scan-line"></div></div>
+                <div style="font-family:var(--f-mono);font-size:9px;color:var(--soft);margin-top:6px;">Nov 25 · 82.1kg · 17.8% BF</div>
+              </div>
+              <div class="comp-arrow-mid">→</div>
+              <div class="comp-side">
+                <div class="comp-mini-frame current"><div class="mini-sil" style="opacity:.25"></div><div class="scan-line"></div></div>
+                <div style="font-family:var(--f-mono);font-size:9px;color:var(--electric);margin-top:6px;">Mai 26 · 78.4kg · 14.2% BF</div>
+              </div>
+            </div>
+            <div class="comp-stats-box">
+              <div class="comp-label" style="margin-bottom:0;">Evolução 6 Meses</div>
+              <div class="comp-stats-grid">
+                <div><div style="font-family:var(--f-black);font-size:17px;color:var(--pulse)">▼3.7</div><div style="font-family:var(--f-mono);font-size:7px;color:var(--soft)">KG GORDURA</div></div>
+                <div><div style="font-family:var(--f-black);font-size:17px;color:var(--electric)">▲1.3</div><div style="font-family:var(--f-mono);font-size:7px;color:var(--soft)">KG MÚSCULO</div></div>
+                <div><div style="font-family:var(--f-black);font-size:17px;color:var(--gold)">▼3.6</div><div style="font-family:var(--f-mono);font-size:7px;color:var(--soft)">% BF TOTAL</div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="photo-hist-strip is-visible" id="photo-hist-strip">
+          <div class="comp-strip">
+            <div class="comp-label">Histórico Fotográfico</div>
+            <div class="comp-thumbs" id="comp-thumbs-scroll">
+              <div class="comp-thumb" onclick="openPopup('foto_nov25')"><div class="comp-img"><div class="comp-sil"></div></div><div class="comp-date">Nov 25</div></div>
+              <div class="comp-thumb" onclick="openPopup('foto_dez25')"><div class="comp-img"><div class="comp-sil"></div></div><div class="comp-date">Dez 25</div></div>
+              <div class="comp-thumb" onclick="openPopup('foto_jan26')"><div class="comp-img"><div class="comp-sil"></div></div><div class="comp-date">Jan 26</div></div>
+              <div class="comp-thumb" onclick="openPopup('foto_feb26')"><div class="comp-img"><div class="comp-sil"></div></div><div class="comp-date">Fev 26</div></div>
+              <div class="comp-thumb" onclick="openPopup('foto_mar26')"><div class="comp-img"><div class="comp-sil"></div></div><div class="comp-date">Mar 26</div></div>
+              <div class="comp-thumb" onclick="openPopup('foto_abr26')"><div class="comp-img"><div class="comp-sil"></div></div><div class="comp-date">Abr 26</div></div>
+              <div class="comp-thumb active" onclick="openPopup('foto_mai26')"><div class="comp-img"><div class="comp-sil"></div></div><div class="comp-date">Mai 26</div></div>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div class="goal-card" onclick="openPopup('meta_recomp')">
+            <div class="goal-head"><div class="goal-title">Meta Ativa — Recomposição</div><div class="goal-pct">63%</div></div>
+            <div class="goal-bar"><div class="goal-fill"></div></div>
+            <div class="goal-desc">Chegou em <strong>63% da recomposição</strong>.<br>Projeção: <strong>Agosto 2026</strong> mantendo o ritmo atual.</div>
+          </div>
+        </div>
+        <div>
+          <div class="panel-label">Vitais <span class="badge-tag">Mai 26</span></div>
+          <div class="vitals-list">
+            <div class="stat-row" onclick="openPopup('peso')"><div class="stat-left"><span class="s-ic">⚖️</span><span class="s-nm">Peso</span></div><div><span class="s-vl">78.4</span><span class="s-un">kg</span><span class="delta d-dn">▼0.8</span></div></div>
+            <div class="stat-row" onclick="openPopup('bf')"><div class="stat-left"><span class="s-ic">🔥</span><span class="s-nm">BF%</span></div><div><span class="s-vl">14.2</span><span class="s-un">%</span><span class="delta d-dn">▼1.1</span></div></div>
+            <div class="stat-row" onclick="openPopup('massa_magra')"><div class="stat-left"><span class="s-ic">💪</span><span class="s-nm">Massa Magra</span></div><div><span class="s-vl">67.2</span><span class="s-un">kg</span><span class="delta d-up">▲0.4</span></div></div>
+            <div class="stat-row" onclick="openPopup('imc')"><div class="stat-left"><span class="s-ic">📊</span><span class="s-nm">IMC</span></div><div><span class="s-vl">25.0</span><span class="stat-status">NORMAL</span></div></div>
+          </div>
+        </div>
+        <div class="measures-accordions">
+          <div class="panel-label">Medidas</div>
+          
+          <div class="muscle-group-container">
+            <div class="muscle-group-header" onclick="toggleMuscleGroup(this)">
+              <span class="muscle-group-title">👕 Membros Superiores</span>
+              <span class="muscle-group-arrow">▼</span>
+            </div>
+            <div class="muscle-group-content">
+              <div class="stat-row" onclick="openPopup('med_ombro')"><div class="stat-left"><span class="s-ic">🔵</span><span class="s-nm">Ombros</span></div><div><span class="s-vl">118</span><span class="s-un">cm</span><span class="delta d-up">▲1.0</span></div></div>
+              <div class="stat-row" onclick="openPopup('med_peito')"><div class="stat-left"><span class="s-ic">🫁</span><span class="s-nm">Peitoral</span></div><div><span class="s-vl">102</span><span class="s-un">cm</span><span class="delta d-up">▲1.5</span></div></div>
+              <div class="stat-row" onclick="openPopup('med_braco')"><div class="stat-left"><span class="s-ic">🦾</span><span class="s-nm">Braços</span></div><div><span class="s-vl">38.5</span><span class="s-un">cm</span><span class="delta d-up">▲0.5</span></div></div>
+              <div class="stat-row" onclick="openPopup('med_antembraco')"><div class="stat-left"><span class="s-ic">📿</span><span class="s-nm">Antebraços</span></div><div><span class="s-vl">31.2</span><span class="s-un">cm</span><span class="delta d-up">▲0.3</span></div></div>
+            </div>
+          </div>
+          
+          <div class="muscle-group-container">
+            <div class="muscle-group-header" onclick="toggleMuscleGroup(this)">
+              <span class="muscle-group-title">🩳 Membros Inferiores</span>
+              <span class="muscle-group-arrow">▼</span>
+            </div>
+            <div class="muscle-group-content">
+              <div class="stat-row" onclick="openPopup('med_gluteos')"><div class="stat-left"><span class="s-ic">🍑</span><span class="s-nm">Quadril/Glúteos</span></div><div><span class="s-vl">98</span><span class="s-un">cm</span><span class="delta d-up">▲0.8</span></div></div>
+              <div class="stat-row" onclick="openPopup('med_coxa')"><div class="stat-left"><span class="s-ic">🦵</span><span class="s-nm">Coxas</span></div><div><span class="s-vl">58</span><span class="s-un">cm</span><span class="delta d-up">▲1.0</span></div></div>
+              <div class="stat-row" onclick="openPopup('med_panturrilha')"><div class="stat-left"><span class="s-ic">🦶</span><span class="s-nm">Panturrilhas</span></div><div><span class="s-vl">37</span><span class="s-un">cm</span><span class="delta d-up">▲0.3</span></div></div>
+            </div>
+          </div>
+          
+          <div class="muscle-group-container">
+            <div class="muscle-group-header" onclick="toggleMuscleGroup(this)">
+              <span class="muscle-group-title">🛡️ Core</span>
+              <span class="muscle-group-arrow">▼</span>
+            </div>
+            <div class="muscle-group-content">
+              <div class="stat-row" onclick="openPopup('med_cintura')"><div class="stat-left"><span class="s-ic">⬜</span><span class="s-nm">Cintura</span></div><div><span class="s-vl">82</span><span class="s-un">cm</span><span class="delta d-dn">▼2.0</span></div></div>
+              <div class="stat-row" onclick="openPopup('med_abdomen')"><div class="stat-left"><span class="s-ic">🎯</span><span class="s-nm">Abdômen</span></div><div><span class="s-vl">84</span><span class="s-un">cm</span><span class="delta d-dn">▼1.5</span></div></div>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div class="panel-label">Recuperação</div>
+          <div class="rec-card" onclick="openPopup('recovery_sleep')">
+            <div class="rec-card-top">
+              <div class="rec-ring">
+                <svg width="46" height="46" viewBox="0 0 46 46">
+                  <circle class="rr-track" cx="23" cy="23" r="19"/>
+                  <circle class="rr-fill"  cx="23" cy="23" r="19"/>
+                </svg>
+                <div class="rr-center"><div class="rr-num">74<span class="rr-pct">%</span></div></div>
+              </div>
+              <div>
+                <div class="rec-note">Sono 7.2h — Energia 4/5</div>
+                <div class="rec-status">BOM</div>
+              </div>
+            </div>
+            <div class="rec-water">
+              <div class="rec-water-head">
+                <span class="rec-water-lbl"><span class="rec-water-ico" aria-hidden="true">💧</span>Hidratação — Hoje</span>
+                <span class="rec-water-val">2.4L<em> / 3.0L</em></span>
+              </div>
+              <div class="water-bar-track"><div class="water-bar-fill" style="width:80%"></div></div>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div class="panel-label">Nutrição de Hoje <span class="badge-tag">22 Mai</span></div>
+          <div class="macro-ring-wrap" onclick="openPopup('macros_nutricao')">
+            <div class="ring-outer">
+              <svg width="88" height="88" viewBox="0 0 88 88">
+                <circle class="rg-track" cx="44" cy="44" r="40"/>
+                <circle class="rg-prot"  cx="44" cy="44" r="40" stroke-dashoffset="63"/>
+                <circle class="rg-carb"  cx="44" cy="44" r="40" stroke-dashoffset="176"/>
+                <circle class="rg-fat"   cx="44" cy="44" r="40" stroke-dashoffset="226"/>
+              </svg>
+              <div class="ring-center">
+                <div class="ring-kcal" id="ring-kcal-val" data-consumed="1920" data-goal="2730">1.920</div>
+                <div class="ring-kcal-lbl">KCAL</div>
+              </div>
+            </div>
+            <div class="macro-legend">
+              <div class="ml-row"><div class="ml-dot-label"><div class="ml-dot ml-dot--protein"></div>Proteína</div><div><span class="ml-val">162</span><span class="ml-target"> /180g</span></div></div>
+              <div class="ml-row"><div class="ml-dot-label"><div class="ml-dot ml-dot--carb"></div>Carboidrato</div><div><span class="ml-val">198</span><span class="ml-target"> /250g</span></div></div>
+              <div class="ml-row"><div class="ml-dot-label"><div class="ml-dot ml-dot--fat"></div>Gordura</div><div><span class="ml-val">54</span><span class="ml-target"> /70g</span></div></div>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div class="panel-label">Metabolismo</div>
+          <div class="meta-grid">
+            <div class="meta-cell" onclick="openPopup('tmb')"><div class="meta-val" style="color:var(--electric)">1.820</div><div class="meta-lbl">TMB · Kcal</div></div>
+            <div class="meta-cell" onclick="openPopup('tdee')"><div class="meta-val" style="color:var(--pulse)">2.730</div><div class="meta-lbl">TDEE · Kcal</div></div>
+            <div class="meta-cell" onclick="openPopup('deficit_hoje')"><div class="meta-val" style="color:var(--ember)">-810</div><div class="meta-lbl">Déficit</div></div>
+          </div>
+        </div>
+        <div>
+          <div class="panel-label">Atributos</div>
+          <div class="id-attrs">
+            <div class="attr-row" onclick="openPopup('attr_forca')">
+              <div class="attr-head"><span class="attr-name">⚔ Força</span><span class="attr-score" style="color:#e74c3c">87</span></div>
+              <div class="attr-bar"><div class="attr-fill a-str" style="width:87%"></div></div>
+            </div>
+            <div class="attr-row" onclick="openPopup('attr_cardio')">
+              <div class="attr-head"><span class="attr-name">🫀 Cardio</span><span class="attr-score" style="color:var(--pulse)">72</span></div>
+              <div class="attr-bar"><div class="attr-fill a-crd" style="width:72%"></div></div>
+            </div>
+            <div class="attr-row" onclick="openPopup('attr_disciplina')">
+              <div class="attr-head"><span class="attr-name">⚡ Disciplina</span><span class="attr-score" style="color:var(--electric)">91</span></div>
+              <div class="attr-bar"><div class="attr-fill a-dis" style="width:91%"></div></div>
+            </div>
+            <div class="attr-row" onclick="openPopup('attr_nutricao')">
+              <div class="attr-head"><span class="attr-name">🥗 Nutrição</span><span class="attr-score" style="color:var(--gold)">81</span></div>
+              <div class="attr-bar"><div class="attr-fill a-nut" style="width:81%"></div></div>
+            </div>
+            <div class="attr-row" onclick="openPopup('attr_recovery')">
+              <div class="attr-head"><span class="attr-name">🌙 Recuperação</span><span class="attr-score" style="color:var(--candy)">64</span></div>
+              <div class="attr-bar"><div class="attr-fill a-rec" style="width:64%"></div></div>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div class="streak-row" onclick="openPopup('streak_dias')">
+            <div class="streak-fire">🔥</div>
+            <div class="streak-count">18</div>
+            <div class="streak-info">
+              <div class="streak-lbl">Dias Consecutivos</div>
+              <div class="streak-next">Próximo badge em <em>12 dias</em></div>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div class="panel-label">Conquistas <span class="badge-tag">3 NOVAS</span></div>
+          <div class="badges-grid">
+            <div class="badge-slot new"    onclick="openPopup('badge_18d')">🔥</div>
+            <div class="badge-slot new"    onclick="openPopup('badge_pr')">⚡</div>
+            <div class="badge-slot new"    onclick="openPopup('badge_foto')">📸</div>
+            <div class="badge-slot earned" onclick="openPopup('badge_10t')">💪</div>
+            <div class="badge-slot earned" onclick="openPopup('badge_nut')">🥗</div>
+            <div class="badge-slot earned" onclick="openPopup('badge_agua')">💧</div>
+            <div class="badge-slot earned" onclick="openPopup('badge_lv20')">🏅</div>
+            <div class="badge-slot locked" onclick="openPopup('badge_locked_1')">🔒</div>
+            <div class="badge-slot locked" onclick="openPopup('badge_locked_2')">🔒</div>
+            <div class="badge-slot locked" onclick="openPopup('badge_locked_3')">🔒</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="panel-treino" class="tab-panel">
+      <div class="panel-content-flow">
+        <div class="panel-label">Ficha de Treino <span class="badge-tag">SÉRIE A</span></div>
+        <div class="placeholder-card">
+          <div class="placeholder-ic">🏋️‍♂️</div>
+          <div class="placeholder-title">Módulo de Treino</div>
+          <div class="placeholder-desc">Pronto para unificação nativa. Insira o código da aba de treinos neste container.</div>
+          <div class="code-box">
+            // ID do container alvo: #panel-treino
+            // Cole os cards de exercícios e cronômetros nativos aqui
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="panel-nutricao" class="tab-panel">
+      <div class="panel-content-flow">
+        <div class="panel-label">Plano Alimentar <span class="badge-tag">BULKING</span></div>
+        <div class="placeholder-card">
+          <div class="placeholder-ic">🍎</div>
+          <div class="placeholder-title">Módulo de Nutrição</div>
+          <div class="placeholder-desc">Pronto para unificação nativa. Insira o registro de refeições e contagem de água aqui.</div>
+          <div class="code-box">
+            // ID do container alvo: #panel-nutricao
+            // Cole os diários de macros e listas de alimentos aqui
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="panel-ia" class="tab-panel">
+      <div class="panel-content-flow">
+        <div class="panel-label">Apex Coach IA <span class="badge-tag">ONLINE</span></div>
+        <div class="placeholder-card">
+          <div class="placeholder-ic">🤖</div>
+          <div class="placeholder-title">Módulo IA Engine</div>
+          <div class="placeholder-desc">Pronto para unificação nativa. Insira a interface de chat em tempo real neste bloco.</div>
+          <div class="code-box">
+            // ID do container alvo: #panel-ia
+            // Cole os logs de conversa, inputs e respostas da IA aqui
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <nav class="apex-nav" aria-label="Navegação principal">
+    <button type="button" class="nav-btn on" data-tab="perfil" aria-current="page"><span class="nav-ico">👤</span><span class="nav-lbl">Perfil</span><div class="nav-dot"></div></button>
+    <button type="button" class="nav-btn" data-tab="treino"><span class="nav-ico">🏋️</span><span class="nav-lbl">Treino</span><div class="nav-dot"></div></button>
+    <button type="button" class="nav-btn" data-tab="nutricao"><span class="nav-ico">🍎</span><span class="nav-lbl">Nutrição</span><div class="nav-dot"></div></button>
+    <button type="button" class="nav-btn" data-tab="ia"><span class="nav-ico">🤖</span><span class="nav-lbl">Chat</span><div class="nav-dot"></div></button>
+  </nav>
+</div>
+<div class="overlay" id="overlay" onclick="closeBg(event)">
+  <div class="popup">
+    <div class="popup-drag"></div>
+    <div class="popup-header">
+      <div class="pp-icon" id="pp-icon">💪</div>
+      <div>
+        <div class="pp-title" id="pp-title">TÍTULO</div>
+        <div class="pp-sub" id="pp-sub">subtítulo</div>
+      </div>
+      <div class="pp-close" onclick="closePopup()">✕</div>
+    </div>
+    <div class="popup-body" id="pp-body"></div>
+  </div>
+</div>
+<script>
+const PANELS = {
+  perfil: document.getElementById('panel-perfil'),
+  treino: document.getElementById('panel-treino'),
+  nutricao: document.getElementById('panel-nutricao'),
+  ia: document.getElementById('panel-ia'),
+};
+function setNavActive(tabId) {
+  document.querySelectorAll('.nav-btn').forEach(btn => {
+    const on = btn.dataset.tab === tabId;
+    btn.classList.toggle('on', on);
+    btn.setAttribute('aria-current', on ? 'page' : 'false');
+  });
+}
+function switchTab(tabId) {
+  const target = PANELS[tabId];
+  const current = document.querySelector('.tab-panel.is-active');
+  if (!target || current === target) return;
+  setNavActive(tabId);
+  if (current) current.classList.remove('is-active');
+  target.classList.add('is-active');
+  target.scrollTop = 0;
+}
+document.querySelectorAll('.nav-btn').forEach(btn => {
+  btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+});
+
+const POPUP_ALIASES = {
+  massa_magra:'massa', recovery_sleep:'recovery', macros_nutricao:'macros', deficit_hoje:'deficit',
+  streak_dias:'streak', meta_recomp:'goal', upload_foto:'upload', attr_disciplina:'attr_disc',
+  attr_nutricao:'attr_nut', attr_recovery:'attr_rec', med_antembraco:'med_braco', med_gluteos:'med_coxa',
+  med_abdomen:'med_cintura', med_panturrilha:'musc_panturrilha'
+};
+const PD = {
+
+  /* ── VITAIS ── */
+  peso:{ ico:'⚖️', title:'PESO CORPORAL', sub:'',
+    html:()=>buildWeightPopup()
+  },
+  bf:{ ico:'🔥', title:'BF% — GORDURA CORPORAL', sub:'Composição Corporal · Histórico',
+    html:()=>buildVital('BF%',
+      [{l:'Atual',v:'14.2 %',d:'d-dn'},{l:'30 dias atrás',v:'15.3 %'},{l:'90 dias atrás',v:'16.2 %'},{l:'180 dias atrás',v:'17.8 %'}],
+      'Redução de <strong>3.6% de BF em 6 meses</strong> com manutenção de massa muscular — excelente recomposição corporal. Análise visual das fotos confirma redução na região abdominal e flancos.',
+      [88,84,80,75,70,68,65,'cur'],
+      ['Nov','Dez','Jan','Fev','Mar','Abr','Mai']
+    )
+  },
+  massa:{ ico:'💪', title:'MASSA MAGRA', sub:'Músculo · Progressão',
+    html:()=>buildVital('Massa Magra',
+      [{l:'Atual',v:'67.2 kg',d:'d-up'},{l:'30 dias atrás',v:'66.8 kg'},{l:'90 dias atrás',v:'66.1 kg'},{l:'180 dias atrás',v:'65.9 kg'}],
+      'Ganho de <strong>1.3 kg de massa magra em 6 meses</strong> enquanto perde gordura. Combinação rara que indica protocolo de treino e nutrição muito bem calibrado.',
+      [60,62,64,66,68,72,75,'cur'],
+      ['Nov','Dez','Jan','Fev','Mar','Abr','Mai'],'lime'
+    )
+  },
+  altura:{ ico:'📏', title:'ALTURA', sub:'Dado fixo',
+    html:()=>`<div class="pp-sec"><div class="pp-sec-title">Informação Física</div><div class="pp-stat"><div class="pp-stat-label">Altura</div><div><span class="pp-stat-val">177</span><span class="pp-stat-unit">cm</span></div></div></div>`
+  },
+  imc:{ ico:'🔢', title:'IMC', sub:'Índice de Massa Corporal',
+    html:()=>`
+      <div class="ai-insight"><div class="ai-head"><div class="ai-ico">🤖</div><div class="ai-lbl">Análise APEX IA</div></div>
+      <div class="ai-text">IMC de <strong>25.0 kg/m²</strong> está na faixa de peso normal superior. Para atletas com massa muscular elevada, o IMC é uma métrica limitada — o BF% de 14.2% é o indicador mais relevante da sua composição.</div></div>
+      <div class="pp-sec"><div class="pp-sec-title">Referência</div>
+      <div class="pp-stat"><div class="pp-stat-label">Seu IMC</div><div><span class="pp-stat-val">25.0</span><span class="pp-stat-unit">kg/m²</span></div></div>
+      <div class="pp-stat"><div class="pp-stat-label">Classificação</div><div><span style="color:var(--pulse);font-weight:600;font-family:'Fira Code',monospace;font-size:11px;">PESO NORMAL</span></div></div>
+      <div class="pp-stat"><div class="pp-stat-label">Faixa ideal (atleta)</div><div><span class="pp-stat-val" style="font-size:14px;">22–26</span></div></div></div>`
+  },
+
+  /* ── MEDIDAS ── */
+  med_peito: { ico:'🫁', title:'PEITORAL', sub:'Circunferência · Histórico', html:()=>buildMedida('Peitoral','102 cm','100.5 cm','100 cm','98.5 cm','Ganho de 3.5cm em 6 meses. Análise visual indica desenvolvimento equilibrado entre peitoral superior e inferior.') },
+  med_braco: { ico:'🦾', title:'BRAÇO DIREITO', sub:'Circunferência · Histórico', html:()=>buildMedida('Braço D.','38.5 cm','38 cm','37.5 cm','36.8 cm','Crescimento de 1.7cm em 6 meses. Rosca direta e alternada mostrando boa progressão de carga.') },
+  med_cintura: { ico:'⬜', title:'CINTURA', sub:'Circunferência · Histórico', html:()=>buildMedida('Cintura','82 cm','84 cm','85.5 cm','88 cm','Redução de 6cm em 6 meses — excelente indicador de perda de gordura visceral. Continue no déficit.') },
+  med_coxa: { ico:'🦵', title:'COXA', sub:'Circunferência · Histórico', html:()=>buildMedida('Coxa','58 cm','57 cm','56.5 cm','55.5 cm','Ganho de 2.5cm. Agachamento e leg press mostrando progressão consistente de volume e carga.') },
+  med_ombro: { ico:'🔵', title:'OMBROS', sub:'Circunferência · Histórico', html:()=>buildMedida('Ombros','118 cm','117 cm','116.5 cm','116 cm','Ganho gradual. Desenvolvimento mais expressivo nas cabeças anteriores e laterais.') },
+
+  /* ── ATRIBUTOS ── */
+  attr_forca: { ico:'⚔️', title:'FORÇA', sub:'Atributo RPG · Calculado por treinos', html:()=>buildAttr('Força','87',['Baseado em progressão de cargas nos últimos 30 dias','Supino: 80kg (+5kg/mês) · Agachamento: 100kg · Deadlift: 120kg','Você está no <strong>top 12% dos usuários APEX</strong> em progressão de força.'],['Bíceps','Peito','Costas','Pernas']) },
+  attr_cardio: { ico:'🫀', title:'CARDIO', sub:'Atributo RPG · Calculado por corridas e cardio', html:()=>buildAttr('Cardio','72',['42 sessões de corrida registradas','VO2 Máx estimado: 46.2 ml/kg/min (acima da média)','Pace médio 5:42 min/km. Melhore com treinos de intervalos (HIIT).'],['Corrida','Bike','HIIT']) },
+  attr_disc: { ico:'⚡', title:'DISCIPLINA', sub:'Atributo RPG · Streak + frequência', html:()=>buildAttr('Disciplina','91',['Streak ativo de 18 dias — seu melhor consecutivo','Frequência semanal média: 5.2 treinos nas últimas 8 semanas','Você é o <strong>usuário mais consistente</strong> no seu grupo de nível.'],['Streak','Frequência','Metas']) },
+  attr_nut: { ico:'🥗', title:'NUTRIÇÃO', sub:'Atributo RPG · Calculado por logs diários', html:()=>buildAttr('Nutrição','81',['Proteína atingida em 6 dos últimos 7 dias','Meta hídrica atingida 4/7 dias · Hidratação pode melhorar','Calorias dentro da meta em 85% dos dias do mês.'],['Proteína','Calorias','Hidratação']) },
+  attr_rec: { ico:'🌙', title:'RECOVERY', sub:'Atributo RPG · Sono + recuperação', html:()=>buildAttr('Recovery','64',['Sono médio de 7.2h nos últimos 7 dias (meta: 8h)','Qualidade do sono: 3.6/5 · Há espaço para melhora','Dor muscular média: 2.1/5 — boa recuperação entre treinos.'],['Sono','Qualidade','Energia']) },
+
+  /* ── RECOVERY ── */
+  recovery: { ico:'🧠', title:'RECUPERAÇÃO', sub:'Score geral · Últimos 7 dias',
+    html:()=>`
+      <div style="display:flex;align-items:center;gap:16px;margin-bottom:16px;">
+        <div class="rec-ring-large"><svg width="72" height="72" viewBox="0 0 72 72"><circle class="rrl-track" cx="36" cy="36" r="31"/><circle class="rrl-fill" cx="36" cy="36" r="31"/></svg><div class="rrl-center"><div class="rrl-pct">74%</div><div class="rrl-lbl">score</div></div></div>
+        <div><div style="font-family:'Archivo Black',sans-serif;font-size:22px;color:var(--gold)">BOM</div><div style="font-size:12px;color:var(--body);margin-top:4px">Acima da média<br>Margem de melhora no sono</div></div>
+      </div>
+      <div class="ai-insight"><div class="ai-head"><div class="ai-ico">🤖</div><div class="ai-lbl">Análise APEX IA</div></div>
+      <div class="ai-text">Sua recuperação está <strong>consistente e acima da média</strong>. O principal limitador é o sono — 7.2h vs meta de 8h. Aumentar em 45 minutos por noite pode elevar seu Recovery Score em 8–12 pontos e impactar diretamente na síntese proteica pós-treino.</div></div>
+      <div class="pp-sec"><div class="pp-sec-title">Dados de Recuperação · 7 dias</div>
+      ${[['Sono médio','7.2h','/ 8h'],['Qualidade sono','3.6','/ 5'],['Energia','4.1','/ 5'],['Dor muscular','2.1','/ 5 (baixo ✓)'],['Dias descansados','2','/ 7']].map(r=>`<div class="pp-stat"><div class="pp-stat-label">${r[0]}</div><div><span class="pp-stat-val">${r[1]}</span><span class="pp-stat-unit">${r[2]}</span></div></div>`).join('')}
+      </div>`
+  },
+
+  /* ── STREAK ── */
+  streak: { ico:'🔥', title:'STREAK', sub:'Consistência · Sequência ativa',
+    html:()=>`
+      <div style="text-align:center;padding:16px 0 20px;">
+        <div style="font-family:'Archivo Black',sans-serif;font-size:72px;color:var(--pulse);line-height:1;letter-spacing:-4px">18</div>
+        <div style="font-family:'Fira Code',monospace;font-size:10px;letter-spacing:2px;color:var(--soft);text-transform:uppercase;margin-top:6px">DIAS CONSECUTIVOS</div>
+      </div>
+      <div class="ai-insight"><div class="ai-head"><div class="ai-ico">🤖</div><div class="ai-lbl">Análise APEX IA</div></div>
+      <div class="ai-text">18 dias consecutivos é um <strong>marco de disciplina real</strong>. Pesquisas mostram que hábitos se consolidam após 66 dias. Você está em 27% do caminho para o hábito permanente. Próximo badge em 12 dias — não perca agora.</div></div>
+      <div class="pp-sec"><div class="pp-sec-title">Histórico de Streaks</div>
+      ${[['Streak atual','18 dias'],['Melhor streak','23 dias'],['Streak do mês','18 dias'],['Dias ativos (30d)','24 / 30']].map(r=>`<div class="pp-stat"><div class="pp-stat-label">${r[0]}</div><div><span class="pp-stat-val" style="font-size:14px">${r[1]}</span></div></div>`).join('')}
+      </div>
+      <div class="pp-sec"><div class="pp-sec-title">Próximos Badges</div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        ${[['🔥','30 dias','12 dias restantes','d-up'],['🏆','60 dias','42 dias restantes','d-dn'],['💎','100 dias','82 dias restantes','d-dn']].map(b=>`<div style="display:flex;align-items:center;gap:10px;padding:8px 10px;background:rgba(255,255,255,.02);border:1px solid var(--rim);border-radius:5px;"><span style="font-size:18px">${b[0]}</span><div style="flex:1"><div style="font-size:12.5px;color:var(--head);font-weight:500">${b[1]} consecutivos</div><div style="font-size:11px;color:var(--soft)">${b[2]}</div></div></div>`).join('')}
+      </div></div>`
+  },
+
+  /* ── MACROS ── */
+  macros: { ico:'🥗', title:'NUTRIÇÃO DE HOJE', sub:'Macros · Calorias · Metas',
+    html:()=>`
+      <div class="pp-sec"><div class="pp-sec-title">Resumo do Dia</div>
+      ${[['Calorias','1.920','/ 2.730 kcal'],['Proteína','162g','/ 180g'],['Carboidratos','198g','/ 250g'],['Gordura','54g','/ 70g'],['Água','2.4L','/ 3.0L'],['Déficit','810','kcal']].map(r=>`<div class="pp-stat"><div class="pp-stat-label">${r[0]}</div><div><span class="pp-stat-val">${r[1]}</span><span class="pp-stat-unit">${r[2]}</span></div></div>`).join('')}
+      </div>
+      <div class="pp-sec"><div class="pp-sec-title">Progresso das Metas</div>
+      <div class="mp-row"><div class="mp-head"><span class="mp-label">Proteína</span><span class="mp-val">162g / 180g (90%)</span></div><div class="mp-track"><div class="mp-fill" style="width:90%"></div></div></div>
+      <div class="mp-row"><div class="mp-head"><span class="mp-label">Carboidratos</span><span class="mp-val">198g / 250g (79%)</span></div><div class="mp-track"><div class="mp-fill macro-carb" style="width:79%"></div></div></div>
+      <div class="mp-row"><div class="mp-head"><span class="mp-label">Gordura</span><span class="mp-val">54g / 70g (77%)</span></div><div class="mp-track"><div class="mp-fill macro-fat" style="width:77%"></div></div></div>
+      <div class="mp-row"><div class="mp-head"><span class="mp-label">Água</span><span class="mp-val">2.4L / 3.0L (80%)</span></div><div class="mp-track"><div class="mp-fill" style="width:80%;background:linear-gradient(90deg,rgba(77,170,255,.4),#4DAAFF)"></div></div></div>
+      </div>
+      <div class="ai-insight"><div class="ai-head"><div class="ai-ico">🤖</div><div class="ai-lbl">Análise APEX IA</div></div>
+      <div class="ai-text">Ótimo dia nutricional. Faltam <strong>18g de proteína</strong> para bater a meta — um shake pós-treino resolve. Hidratação em 80% — beba mais 2 copos antes de dormir.</div></div>`
+  },
+
+  /* ── METABOLISM ── */
+  tmb:   { ico:'🔥', title:'TAXA METABÓLICA BASAL', sub:'Calorias em repouso (Mifflin-St Jeor)', html:()=>buildMeta('TMB','1.820','kcal','Energia mínima para manter funções vitais em repouso. Calculada com Mifflin-St Jeor usando peso, altura, idade e sexo. Qualquer dieta abaixo disso é risco à saúde.') },
+  tdee:  { ico:'⚡', title:'GASTO CALÓRICO TOTAL', sub:'TDEE · Com fator de atividade', html:()=>buildMeta('TDEE','2.730','kcal/dia','TMB × 1.5 (muito ativo). É a quantidade de calorias que você queima por dia considerando treinos e atividade física. Coma menos que isso para perder gordura.') },
+  deficit: { ico:'📉', title:'DÉFICIT CALÓRICO', sub:'Balanço energético de hoje', html:()=>buildMeta('Déficit','810','kcal','Deficit de 810 kcal hoje (consumido 1.920 vs gasto 2.730). Déficit ideal para recomposição é 300–500 kcal. Hoje está um pouco alto — adicione uma refeição maior no jantar.') },
+  hidrat:{ ico:'💧', title:'HIDRATAÇÃO', sub:'Consumo de água de hoje', html:()=>buildMeta('Água','2.4','litros','Meta de 3.0L/dia. Você consumiu 2.4L (80%). Hidratação adequada impacta diretamente na síntese proteica e recuperação muscular. Beba mais 2 copos antes de dormir.') },
+
+  /* ── GOAL ── */
+  goal: { ico:'🎯', title:'META ATIVA', sub:'Recomposição Corporal · Progresso',
+    html:()=>`
+      <div class="pp-sec"><div class="pp-sec-title">Progresso da Meta</div>
+      <div style="text-align:center;padding:12px 0">
+        <div style="font-family:'Archivo Black',sans-serif;font-size:52px;color:var(--pulse);letter-spacing:-3px;line-height:1">63%</div>
+        <div style="font-family:'Fira Code',monospace;font-size:9px;color:var(--soft);letter-spacing:2px;margin-top:4px">RECOMPOSIÇÃO CORPORAL</div>
+      </div>
+      <div style="height:6px;background:rgba(255,255,255,.05);border-radius:1px;margin:0 0 16px;overflow:hidden"><div style="width:63%;height:100%;background:linear-gradient(90deg,rgba(180,255,0,.4),var(--pulse))"></div></div>
+      </div>
+      <div class="ai-insight"><div class="ai-head"><div class="ai-ico">🤖</div><div class="ai-lbl">Análise APEX IA</div></div>
+      <div class="ai-text">Você está em <strong>63% da recomposição</strong>. Mantendo o ritmo atual de -0.6kg/mês com +0.2kg de massa magra, a conclusão está projetada para <strong>Agosto 2025</strong>. O ponto crítico é manter a proteína acima de 160g/dia.</div></div>
+      <div class="pp-sec"><div class="pp-sec-title">Metas Secundárias</div>
+      ${[['BF% alvo','12.0%','Atual: 14.2%'],['Peso alvo','76 kg','Atual: 78.4 kg'],['Massa magra alvo','68 kg','Atual: 67.2 kg']].map(r=>`<div class="pp-stat"><div class="pp-stat-label">${r[0]} <span style="font-size:10px;color:var(--soft)">${r[2]}</span></div><div><span style="font-family:'Archivo Black',sans-serif;font-size:15px;color:var(--pulse)">${r[1]}</span></div></div>`).join('')}
+      </div>`
+  },
+
+  /* ── BADGES ── */
+  badge_18d: { ico:'🔥', title:'18 DIAS CONSECUTIVOS', sub:'Badge Novo · Desbloqueado hoje!', html:()=>buildBadge('18 Dias Consecutivos','Você treinou 18 dias sem parar. Disciplina que a maioria nunca vai ter.','+500 XP','Continuar até 30 dias para o próximo badge.') },
+  badge_pr:  { ico:'⚡', title:'PERSONAL RECORD', sub:'Badge Novo · PR no Supino', html:()=>buildBadge('PR Hunter','Novo máximo pessoal no Supino Reto — 80kg × 5 repetições.','+200 XP','Continue com progressão de carga semanal.') },
+  badge_foto:{ ico:'📸', title:'REGISTRO FOTOGRÁFICO', sub:'Badge Novo · Maio 2025', html:()=>buildBadge('Primeira Foto de Maio','Registrou a foto corporal do mês — dados visuais salvos.','+300 XP','Continue registrando mensalmente para ver a evolução.') },
+  badge_10t: { ico:'💪', title:'10 TREINOS', sub:'Badge Conquistado', html:()=>buildBadge('10 Treinos Registrados','Completou 10 sessões de treino no APEX. Você já tem um hábito.','+500 XP','Próximo: badge 25 treinos.') },
+
+  /* ── MÚSCULOS ── */
+  musc_costas:     { ico:'🪃', title:'COSTAS', sub:'Análise Muscular · IA APEX', html:()=>buildMusculo('Costas','87','Puxada, Remada Curvada, Deadlift','31 sessões','+5.2kg de progressão de carga','Costas é seu ponto forte. Volume crescendo consistentemente. A análise fotográfica indica desenvolvimento equilibrado — grande dorsal bem desenvolvido bilateralmente.') },
+  musc_peito:      { ico:'🛡️', title:'PEITO', sub:'Análise Muscular · IA APEX', html:()=>buildMusculo('Peito','82','Supino Reto, Inclinado, Crossover','28 sessões','+8.5kg (60→80kg no supino)','Excelente progressão. Supino reto chegou a 80kg (+33%). Análise visual indica desenvolvimento uniforme entre peitoral superior e inferior. Manter foco no inclinado.') },
+  musc_perna:      { ico:'🦵', title:'PERNAS', sub:'Análise Muscular · IA APEX', html:()=>buildMusculo('Pernas','78','Agachamento, Leg Press, Mesa Flexora','26 sessões','+6.0kg (agachamento chegou a 100kg)','Quadríceps bem desenvolvido. Agachamento atingiu 100kg — marco importante. Atenção aos posteriores (stiff e mesa) — frequência precisa aumentar.') },
+  musc_ombro:      { ico:'🔵', title:'OMBROS', sub:'Análise Muscular · IA APEX', html:()=>buildMusculo('Ombros','65','Desenvolvimento, Elevação Lateral, Face Pull','22 sessões','+1.8kg','Ombro é seu ponto de atenção. Frequência 1.5x/semana abaixo do ideal. Recomendo adicionar 1 sessão focada por semana. Cabeça lateral subdesenvolvida vs anterior.') },
+  musc_biceps:     { ico:'💪', title:'BÍCEPS', sub:'Análise Muscular · IA APEX', html:()=>buildMusculo('Bíceps','74','Rosca Direta, Alternada, Martelo','24 sessões','+3.0kg (halter 14kg)','Progressão sólida. Braço cresceu 1cm no último mês. Análise fotográfica sugere pico de bíceps em desenvolvimento. Adicione rosca concentrada para ativar o pico.') },
+  musc_triceps:    { ico:'⬟', title:'TRÍCEPS', sub:'Análise Muscular · IA APEX', html:()=>buildMusculo('Tríceps','70','Tríceps Corda, Fechado, Testa','21 sessões','+4.1kg','Equilíbrio bom com bíceps (3:2). Sugestão: adicionar mergulho entre barras para ativar as 3 cabeças simultaneamente. Progresso consistente e bem distribuído.') },
+  musc_abs:        { ico:'⬡', title:'ABDÔMEN', sub:'Análise Muscular · IA APEX', html:()=>buildMusculo('Abdômen','68','Abdominal, Prancha, Elevação de Pernas','14 sessões','n/a','BF de 14.2% já permite visibilidade parcial do reto abdominal. Continue o déficit calórico — em 45 dias com esse ritmo o six-pack ficará visível. Core está sendo bem trabalhado.') },
+  musc_panturrilha:{ ico:'🦶', title:'PANTURRILHA', sub:'Análise Muscular · IA APEX', html:()=>buildMusculo('Panturrilha','42','Gêmeos em Pé, Sentado','12 sessões','+1.2kg','Frequência baixa (1x/semana). Panturrilha é o grupo mais resistente — precisa de alta frequência (3x/semana) e alto volume (15–20 reps). Prioridade: aumentar frequência.') },
+  musc_trap:       { ico:'🔺', title:'TRAPÉZIO', sub:'Análise Muscular · IA APEX', html:()=>buildMusculo('Trapézio','58','Encolhimento, Remada Alta','18 sessões','+2.4kg','Frequência adequada (2x/semana) mas volume baixo. Adicione mais 2 séries de encolhimento por sessão. Análise fotográfica indica trapézio inferior bem desenvolvido, superior em progresso.') },
+
+  /* ── UPLOAD ── */
+  upload: { ico:'📷', title:'REGISTRAR FOTO CORPORAL', sub:'Frente e Costas · Maio 2025',
+    html:()=>`
+      <div class="ai-insight"><div class="ai-head"><div class="ai-ico">🤖</div><div class="ai-lbl">Como funciona</div></div>
+      <div class="ai-text">Envie uma foto da <strong>frente</strong> e uma da <strong>parte de trás</strong> do corpo em posição neutra. A IA vai estimar BF%, analisar desenvolvimento muscular e comparar com meses anteriores. As fotos são processadas mas <strong>não armazenadas</strong> — apenas dados extraídos são salvos.</div></div>
+      <div class="pp-sec"><div class="pp-sec-title">Enviar Fotos</div>
+      <div style="display:flex;gap:10px">
+        <div style="flex:1;padding:16px 10px;background:rgba(0,204,255,.06);border:1px solid rgba(0,204,255,.2);border-radius:10px;text-align:center;cursor:pointer;">
+          <div style="font-size:26px;margin-bottom:6px">📷</div>
+          <div style="font-family:'Fira Code',monospace;font-size:9px;letter-spacing:1px;color:var(--electric)">FRENTE</div>
+        </div>
+        <div style="flex:1;padding:16px 10px;background:rgba(0,204,255,.06);border:1px solid rgba(0,204,255,.2);border-radius:10px;text-align:center;cursor:pointer;">
+          <div style="font-size:26px;margin-bottom:6px">🤳</div>
+          <div style="font-family:'Fira Code',monospace;font-size:9px;letter-spacing:1px;color:var(--electric)">COSTAS</div>
+        </div>
+      </div></div>
+      <div style="font-size:11px;color:var(--soft);text-align:center;padding:8px 0">Posição: em pé, braços ao lado, boa iluminação, fundo neutro</div>`
+  },
+};
+
+
+PD.badge_nut = { ico:'🥗', title:'NUTRIÇÃO CONSISTENTE', sub:'Badge Conquistado', html:()=>buildBadge('Nutrição Consistente','7 dias seguidos batendo meta de proteína.','+300 XP','Mantenha o streak nutricional.') };
+PD.badge_agua = { ico:'💧', title:'HIDRATAÇÃO', sub:'Badge Conquistado', html:()=>buildBadge('Hidratação Diária','Meta de água atingida 5 dias seguidos.','+200 XP','Continue com 3L/dia.') };
+PD.badge_lv20 = { ico:'🏅', title:'NÍVEL 20', sub:'Badge Conquistado', html:()=>buildBadge('Gold Level 20','Alcançou o nível 20 no sistema APEX.','+1000 XP','Próximo marco: Nível 25.') };
+['nov25','dez25','jan26','feb26','mar26','abr26','mai26'].forEach(m => {
+  PD['foto_'+m] = { ico:'📸', title:'FOTO '+m.toUpperCase(), sub:'Registro fotográfico', html:()=>'<div class="ai-insight"><div class="ai-text">Registro visual salvo no histórico comparativo.</div></div>' };
+});
+function resolvePopupId(id) {
+  if (id.includes('badge_locked')) return null;
+  return POPUP_ALIASES[id] || id;
+}
+/* ── PESO CORPORAL (gráfico dinâmico) ── */
+const WEIGHT_HISTORY = {
+  goalKg: 76,
+  firstRecord: new Date(2025, 2, 1),
+  aiText: 'Você perdeu <strong>3.7 kg em 6 meses</strong> com progressão estável. Ritmo de -0.6kg/mês preservando massa magra — recomposição eficiente. Mantenha o déficit calórico de 300–400 kcal/dia.',
+  months12: [
+    { label: 'Jun', weight: 83.0 }, { label: 'Jul', weight: 82.6 }, { label: 'Ago', weight: 82.3 },
+    { label: 'Set', weight: 82.0 }, { label: 'Out', weight: 81.7 }, { label: 'Nov', weight: 82.1 },
+    { label: 'Dez', weight: 81.2 }, { label: 'Jan', weight: 80.8 }, { label: 'Fev', weight: 80.2 },
+    { label: 'Mar', weight: 79.6 }, { label: 'Abr', weight: 79.0 }, { label: 'Mai', weight: 78.4 }
+  ]
+};
+WEIGHT_HISTORY.months6 = WEIGHT_HISTORY.months12.slice(-6);
+
+function formatHistoryDuration(firstDate) {
+  const now = new Date();
+  let months = (now.getFullYear() - firstDate.getFullYear()) * 12 + (now.getMonth() - firstDate.getMonth());
+  if (now.getDate() < firstDate.getDate()) months = Math.max(0, months - 1);
+  const years = Math.floor(months / 12);
+  const rem = months % 12;
+  if (years > 0 && rem > 0) {
+    const y = years === 1 ? '1 ano' : years + ' anos';
+    const m = rem === 1 ? '1 mês' : rem + ' meses';
+    return 'Histórico de ' + y + ' e ' + m;
+  }
+  if (years > 0) return 'Histórico de ' + (years === 1 ? '1 ano' : years + ' anos');
+  return 'Histórico de ' + (rem === 1 ? '1 mês' : rem + ' meses');
+}
+
+function getWeightBarClass(weightKg, goalKg) {
+  const d = weightKg - goalKg;
+  if (d <= 0.5) return 'bar-cat-perfect';
+  if (d <= 1.2) return 'bar-cat-close';
+  if (d <= 2.5) return 'bar-cat-mid';
+  return 'bar-cat-above';
+}
+
+function weightBarHeightPct(weightKg, dataset) {
+  const weights = dataset.map((m) => m.weight);
+  const min = Math.min(...weights) - 0.8;
+  const max = Math.max(...weights) + 0.8;
+  const span = max - min || 1;
+  return Math.round(((weightKg - min) / span) * 62 + 36);
+}
+
+function renderWeightChart(period) {
+  const barsRoot = document.getElementById('weight-bars-root');
+  const labelsRoot = document.getElementById('weight-labels-root');
+  if (!barsRoot || !labelsRoot) return;
+  const dataset = period === 12 ? WEIGHT_HISTORY.months12 : WEIGHT_HISTORY.months6;
+  const goal = WEIGHT_HISTORY.goalKg;
+  barsRoot.innerHTML = dataset.map((m) => {
+    const h = weightBarHeightPct(m.weight, dataset);
+    const cls = getWeightBarClass(m.weight, goal);
+    const val = m.weight % 1 === 0 ? m.weight.toFixed(0) : m.weight.toFixed(1);
+    return `<div class="pp-bar-weight ${cls}" style="height:${h}%" title="${m.label}: ${val} kg"><span class="pp-bar-weight-val">${val}</span></div>`;
+  }).join('');
+  labelsRoot.innerHTML = dataset.map((m) => `<div class="pp-xlbl pp-xlbl--weight">${m.label}</div>`).join('');
+}
+
+function initWeightPopupChart() {
+  const seg = document.getElementById('weight-period-seg');
+  if (!seg) return;
+  let period = 6;
+  renderWeightChart(period);
+  seg.querySelectorAll('.period-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      period = Number(btn.dataset.period);
+      seg.querySelectorAll('.period-btn').forEach((b) => b.classList.toggle('on', b === btn));
+      renderWeightChart(period);
+    });
+  });
+}
+
+function buildWeightPopup() {
+  const histTitle = formatHistoryDuration(WEIGHT_HISTORY.firstRecord);
+  return `
+    <div class="ai-insight"><div class="ai-head"><div class="ai-ico">🤖</div><div class="ai-lbl">Análise APEX IA</div></div><div class="ai-text">${WEIGHT_HISTORY.aiText}</div></div>
+    <div class="pp-sec">
+      <div class="pp-sec-title">${histTitle}</div>
+      <div class="period-seg" id="weight-period-seg">
+        <button type="button" class="period-btn on" data-period="6">6 Meses</button>
+        <button type="button" class="period-btn" data-period="12">1 Ano</button>
+      </div>
+      <div class="pp-chart pp-chart--weight">
+        <div class="pp-bars-weight" id="weight-bars-root"></div>
+        <div class="pp-xlabels pp-xlabels--weight" id="weight-labels-root"></div>
+      </div>
+    </div>`;
+}
+
+/* ── BUILDERS ── */
+function buildVital(name, rows, aiText, bars, labels, color='') {
+  const barHtml = bars.map((h,i) => `<div class="pp-bar ${h==='cur'?'hi':''} ${color}" style="height:${h==='cur'?'90%':h+'%'}"></div>`).join('');
+  const xlHtml  = labels.map(l => `<div class="pp-xlbl">${l}</div>`).join('');
+  const rowHtml = rows.map(r => `<div class="pp-stat"><div class="pp-stat-label">${r.l}</div><div><span class="pp-stat-val">${r.v}${r.d?`<span class="delta ${r.d}" style="font-size:8px;margin-left:4px">${r.d==='d-dn'?'▼':'▲'}</span>`:''}</span></div></div>`).join('');
+  return `
+    <div class="ai-insight"><div class="ai-head"><div class="ai-ico">🤖</div><div class="ai-lbl">Análise APEX IA</div></div><div class="ai-text">${aiText}</div></div>
+    <div class="pp-sec"><div class="pp-sec-title">Histórico de ${name}</div>
+    <div class="trend-tabs"><div class="trtab on">30d</div><div class="trtab">90d</div><div class="trtab">180d</div><div class="trtab">365d</div></div>
+    <div class="pp-chart"><div class="pp-chart-lbl">Progressão</div><div class="pp-bars">${barHtml}</div><div class="pp-xlabels">${xlHtml}</div></div>
+    ${rowHtml}</div>`;
+}
+function buildMedida(name, v0, v1, v2, v3, ai) {
+  return `
+    <div class="ai-insight"><div class="ai-head"><div class="ai-ico">🤖</div><div class="ai-lbl">Análise APEX IA</div></div><div class="ai-text">${ai}</div></div>
+    <div class="pp-sec"><div class="pp-sec-title">Histórico de ${name}</div>
+    <div class="trend-tabs"><div class="trtab on">30d</div><div class="trtab">90d</div><div class="trtab">180d</div><div class="trtab">365d</div></div>
+    ${[['Atual',v0],['30 dias atrás',v1],['90 dias atrás',v2],['180 dias atrás',v3]].map(r=>`<div class="pp-stat"><div class="pp-stat-label">${r[0]}</div><div><span class="pp-stat-val">${r[1]}</span></div></div>`).join('')}
+    </div>`;
+}
+function buildAttr(name, score, bullets, cats) {
+  return `
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 0 16px;">
+      <div><div style="font-family:'Fira Code',monospace;font-size:10px;letter-spacing:2px;color:var(--soft);margin-bottom:4px">SCORE ATUAL</div><div style="font-family:'Archivo Black',sans-serif;font-size:52px;color:var(--electric);letter-spacing:-3px;line-height:1">${score}</div></div>
+      <div style="text-align:right"><div style="font-family:'Fira Code',monospace;font-size:9px;color:var(--soft)">Top 15% usuários</div></div>
+    </div>
+    <div class="ai-insight"><div class="ai-head"><div class="ai-ico">🤖</div><div class="ai-lbl">Análise APEX IA</div></div>
+    <div class="ai-text">${bullets.map(b=>`• ${b}`).join('<br>')}</div></div>
+    <div class="pp-sec"><div class="pp-sec-title">Componentes</div>
+    ${cats.map(c=>`<div class="mp-row"><div class="mp-head"><span class="mp-label">${c}</span></div><div class="mp-track"><div class="mp-fill" style="width:${60+Math.random()*35|0}%"></div></div></div>`).join('')}
+    </div>`;
+}
+function buildMusculo(name, score, exercises, sessions, load, ai) {
+  const cls = score>80?'ms-good':score>65?'ms-avg':'ms-low';
+  return `
+    <div style="display:flex;align-items:center;gap:14px;padding:10px 0 18px">
+      <div style="font-size:36px">${PD['musc_'+name.toLowerCase()]?.ico||'💪'}</div>
+      <div><div style="font-family:'Archivo Black',sans-serif;font-size:42px;letter-spacing:-3px;line-height:1;color:var(--head)">${score}<span style="font-size:16px;color:var(--soft)">/100</span></div></div>
+    </div>
+    <div class="ai-insight"><div class="ai-head"><div class="ai-ico">🤖</div><div class="ai-lbl">Análise APEX IA</div></div><div class="ai-text">${ai}</div></div>
+    <div class="pp-sec"><div class="pp-sec-title">Dados de Treino</div>
+    ${[['Exercícios principais',exercises],['Sessões registradas',sessions],['Progressão de carga',load]].map(r=>`<div class="pp-stat"><div class="pp-stat-label">${r[0]}</div><div><span style="font-size:12.5px;color:var(--head)">${r[1]}</span></div></div>`).join('')}
+    </div>
+    <div class="pp-sec"><div class="pp-sec-title">Progressão de Volume</div>
+    <div class="trend-tabs"><div class="trtab on">30d</div><div class="trtab">90d</div><div class="trtab">180d</div></div>
+    <div class="pp-chart"><div class="pp-chart-lbl">Volume semanal</div>
+    <div class="pp-bars"><div class="pp-bar" style="height:50%"></div><div class="pp-bar" style="height:58%"></div><div class="pp-bar" style="height:62%"></div><div class="pp-bar" style="height:70%"></div><div class="pp-bar" style="height:78%"></div><div class="pp-bar hi" style="height:88%"></div></div>
+    <div class="pp-xlabels"><div class="pp-xlbl">S1</div><div class="pp-xlbl">S2</div><div class="pp-xlbl">S3</div><div class="pp-xlbl">S4</div><div class="pp-xlbl">S5</div><div class="pp-xlbl">S6</div></div></div>
+    </div>`;
+}
+function buildBadge(name, desc, xp, tip) {
+  return `
+    <div style="text-align:center;padding:16px 0 20px">
+      <div style="font-size:52px;margin-bottom:10px">${PD[Object.keys(PD).find(k=>k.startsWith('badge')&&PD[k].title===name+' — ')]?.ico||'🏆'}</div>
+      <div style="font-family:'Archivo Black',sans-serif;font-size:18px;color:var(--head);letter-spacing:-1px">${name}</div>
+      <div style="font-size:13px;color:var(--body);margin-top:6px">${desc}</div>
+      <div style="display:inline-flex;align-items:center;gap:6px;margin-top:12px;background:rgba(180,255,0,.08);border:1px solid rgba(180,255,0,.2);border-radius:4px;padding:4px 14px;font-family:'Fira Code',monospace;font-size:11px;color:var(--pulse)">${xp}</div>
+    </div>
+    <div class="ai-insight"><div class="ai-head"><div class="ai-ico">🤖</div><div class="ai-lbl">Dica APEX IA</div></div><div class="ai-text">${tip}</div></div>`;
+}
+function buildMeta(name, val, unit, ai) {
+  return `
+    <div style="text-align:center;padding:14px 0 18px">
+      <div style="font-family:'Archivo Black',sans-serif;font-size:52px;color:var(--electric);letter-spacing:-3px;line-height:1">${val}</div>
+      <div style="font-family:'Fira Code',monospace;font-size:10px;letter-spacing:2px;color:var(--soft);margin-top:4px;text-transform:uppercase">${unit}</div>
+    </div>
+    <div class="ai-insight"><div class="ai-head"><div class="ai-ico">🤖</div><div class="ai-lbl">Análise APEX IA</div></div><div class="ai-text">${ai}</div></div>`;
+}
+
+function openPopup(id) {
+  id = resolvePopupId(id);
+  if (!id) { alert('🔒 Conquista Bloqueada! Continue executando seu plano para desbloquear este badge.'); return; }
+  const d = PD[id];
+  if(!d) { alert('Painel de Detalhes da Métrica: ' + id); return; }
+  document.getElementById('pp-icon').textContent  = d.ico;
+  document.getElementById('pp-title').textContent = d.title;
+  document.getElementById('pp-sub').textContent   = id === 'peso' ? formatHistoryDuration(WEIGHT_HISTORY.firstRecord) : d.sub;
+  document.getElementById('pp-body').innerHTML    = d.html();
+  document.getElementById('overlay').classList.add('show');
+
+  if (id === 'peso') {
+    initWeightPopupChart();
+  } else {
+    document.querySelectorAll('.trtab').forEach(t =>
+      t.addEventListener('click', function(){ document.querySelectorAll('.trtab').forEach(x=>x.classList.remove('on')); this.classList.add('on'); })
+    );
+  }
+}
+function closePopup(){ document.getElementById('overlay').classList.remove('show'); }
+function closeBg(e){ if(e.target===document.getElementById('overlay')) closePopup(); }
+
+
+const PERF_MONTHS = ['Mar 2026', 'Abr 2026', 'Maio 2026', 'Jun 2026'];
+let perfMonthIdx = 2;
+function perfMonthNav(dir) {
+  perfMonthIdx = Math.max(0, Math.min(PERF_MONTHS.length - 1, perfMonthIdx + dir));
+  const main = document.getElementById('perf-month-main');
+  if (main) main.textContent = PERF_MONTHS[perfMonthIdx];
+}
+function setPfSubTab(tabId, el) {
+  document.querySelectorAll('#panel-perfil .sub-tab').forEach(t => t.classList.toggle('on', t === el));
+  document.querySelectorAll('#panel-perfil .pf-sub-panel').forEach(p => {
+    p.classList.toggle('is-active', p.dataset.pfTab === tabId);
+  });
+  const monthSel = document.getElementById('photo-month-selector');
+  if (monthSel) monthSel.style.display = (tabId === 'corporal' || tabId === 'comparativo') ? 'flex' : 'none';
+  const histStrip = document.getElementById('photo-hist-strip');
+  if (histStrip) histStrip.classList.toggle('is-visible', tabId === 'corporal' || tabId === 'comparativo');
+}
+function scrollCompStrip(dir) {
+  const el = document.getElementById('comp-thumbs-scroll');
+  if (el) el.scrollBy({ left: dir * 120, behavior: 'smooth' });
+}
+function toggleMuscleGroup(headerElement) {
+  headerElement.parentElement.classList.toggle('expanded');
+}
+window.toggleMuscleGroup = toggleMuscleGroup;
+window.setPfSubTab = setPfSubTab;
+window.openPopup = openPopup;
+window.closePopup = closePopup;
+window.closeBg = closeBg;
+
+function getKcalZoneClass(pct) {
+  if (pct > 100) return 'kcal-zone-surplus';
+  if (pct >= 86) return 'kcal-zone-ideal';
+  if (pct >= 51) return 'kcal-zone-progress';
+  return 'kcal-zone-cold';
+}
+function applyDailyKcalColor() {
+  const el = document.getElementById('ring-kcal-val');
+  if (!el) return;
+  const consumed = Number(el.dataset.consumed) || 0;
+  const goal = Number(el.dataset.goal) || 2730;
+  const pct = goal > 0 ? (consumed / goal) * 100 : 0;
+  el.classList.remove('kcal-zone-cold', 'kcal-zone-progress', 'kcal-zone-ideal', 'kcal-zone-surplus');
+  el.classList.add(getKcalZoneClass(pct));
+}
+function updateDailyKcalDisplay(consumed, goal) {
+  const el = document.getElementById('ring-kcal-val');
+  if (!el) return;
+  if (consumed != null) {
+    el.dataset.consumed = consumed;
+    el.textContent = Number(consumed).toLocaleString('pt-BR');
+  }
+  if (goal != null) el.dataset.goal = goal;
+  applyDailyKcalColor();
+}
+window.updateDailyKcalDisplay = updateDailyKcalDisplay;
+applyDailyKcalColor();
+
+</script>
+</body>
+</html>

@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>APEX — Daily Check-in</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@300;400;500;600&family=Fira+Code:wght@400;500&display=swap');
+
+:root {
+  --ink:      #07090D;
+  --deep:     #0A0F16;
+  --surface:  #0F161F;
+  --card:     #141C27;
+  --rim:      #1A2435;
+  --rim2:     #223040;
+  --electric: #00CCFF;
+  --pulse:    #B4FF00;
+  --ember:    #FF5C00;
+  --frost:    #4DAAFF;
+  --candy:    #FF3CAC;
+  --gold:     #FFC107;
+  --body:     #8BA0B8;
+  --soft:     #3A5068;
+  --head:     #E8F4FF;
+}
+
+*{ margin:0; padding:0; box-sizing:border-box; }
+html, body { height:100%; overflow:hidden; }
+
+body {
+  background: var(--ink);
+  color: var(--body);
+  font-family: 'Archivo', sans-serif;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  position: relative;
+}
+
+/* ── APP BLUR BACKGROUND (simulates being behind modal) ── */
+.app-bg {
+  position: fixed; inset: 0; z-index: 0;
+  background:
+    linear-gradient(135deg, rgba(0,204,255,.04) 0%, transparent 50%),
+    linear-gradient(225deg, rgba(180,255,0,.03) 0%, transparent 50%);
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  filter: blur(3px) brightness(.5);
+  pointer-events: none;
+  overflow: hidden;
+}
+.app-nav {
+  background: var(--surface);
+  border-right: 1px solid var(--rim);
+  padding: 20px 16px;
+  display: flex; flex-direction: column; gap: 12px;
+}
+.app-nav-item {
+  height: 36px; border-radius: 6px;
+  background: var(--card);
+}
+.app-nav-item:first-child { background: rgba(0,204,255,.08); }
+.app-main { padding: 24px; display: flex; flex-direction: column; gap: 16px; }
+.app-row { height: 60px; border-radius: 8px; background: var(--card); opacity: .6; }
+.app-row:nth-child(2) { height: 120px; opacity:.4; }
+.app-row:nth-child(3) { height: 80px; opacity:.3; }
+
+/* Overlay dim */
+.overlay {
+  position: fixed; inset: 0; z-index: 10;
+  background: rgba(7,9,13,.75);
+  backdrop-filter: blur(8px) saturate(.8);
+  animation: overlayIn .4s ease both;
+}
+@keyframes overlayIn { from{opacity:0} to{opacity:1} }
+
+/* STRIPE */
+.stripe {
+  position: fixed; top:0; left:0; right:0; height:3px; z-index:300;
+  background: linear-gradient(90deg, var(--electric), var(--pulse), var(--ember), var(--candy));
+}
+
+/* ── MODAL ── */
+.modal {
+  position: fixed;
+  inset: 0; z-index: 100;
+  display: flex; align-items: center; justify-content: center;
+  padding: 20px;
+  pointer-events: none;
+}
+.modal-card {
+  width: 100%; max-width: 480px;
+  background: var(--deep);
+  border: 1px solid rgba(0,204,255,.18);
+  border-radius: 20px;
+  overflow: hidden;
+  pointer-events: all;
+  position: relative;
+  animation: cardIn .45s cubic-bezier(.22,1,.36,1) both;
+  box-shadow:
+    0 0 0 1px rgba(0,204,255,.06),
+    0 40px 80px rgba(0,0,0,.7),
+    0 0 60px rgba(0,204,255,.05);
+}
+@keyframes cardIn {
+  from { opacity:0; transform: translateY(28px) scale(.97); }
+  to   { opacity:1; transform: translateY(0) scale(1); }
+}
+
+/* Top accent line */
+.modal-card::before {
+  content:'';
+  position: absolute; top:0; left:0; right:0; height:2px;
+  background: linear-gradient(90deg, var(--electric), var(--pulse));
+  z-index: 1;
+}
+
+/* ── MODAL HEADER ── */
+.modal-head {
+  padding: 28px 28px 20px;
+  background: linear-gradient(135deg, rgba(0,204,255,.06), rgba(180,255,0,.03));
+  border-bottom: 1px solid var(--rim);
+  position: relative;
+}
+.head-top {
+  display: flex; align-items: flex-start; justify-content: space-between;
+  margin-bottom: 16px;
+}
+.head-greeting {
+  font-family: 'Fira Code', monospace;
+  font-size: 10px; letter-spacing: 2.5px; text-transform: uppercase;
+  color: var(--electric); margin-bottom: 6px;
+  display: flex; align-items: center; gap: 8px;
+}
+.head-greeting::before { content:'//'; color: rgba(0,204,255,.3); }
+.head-title {
+  font-family: 'Archivo Black', sans-serif;
+  font-size: 26px; color: var(--head);
+  letter-spacing: -1px; line-height: 1;
+}
+.head-date {
+  font-family: 'Fira Code', monospace;
+  font-size: 9px; color: var(--soft);
+  letter-spacing: 1.5px; text-transform: uppercase;
+  margin-top: 4px;
+}
+
+/* Streak badge */
+.streak-badge {
+  display: flex; flex-direction: column; align-items: center;
+  background: rgba(180,255,0,.07);
+  border: 1px solid rgba(180,255,0,.2);
+  border-radius: 10px;
+  padding: 10px 14px;
+  flex-shrink: 0;
+  position: relative;
+}
+.streak-fire { font-size: 22px; line-height: 1; }
+.streak-num {
+  font-family: 'Archivo Black', sans-serif;
+  font-size: 22px; color: var(--pulse);
+  letter-spacing: -1px; line-height: 1;
+  margin-top: 2px;
+}
+.streak-lbl {
+  font-family: 'Fira Code', monospace;
+  font-size: 7px; color: var(--soft);
+  letter-spacing: 1px; text-transform: uppercase;
+  margin-top: 2px;
+}
+
+/* XP bar in header */
+.xp-mini {
+  display: flex; align-items: center; gap: 10px;
+}
+.xp-mini-label {
+  font-family: 'Fira Code', monospace;
+  font-size: 9px; color: var(--soft); letter-spacing: 1px;
+  white-space: nowrap;
+}
+.xp-mini-label strong { color: var(--electric); }
+.xp-bar-track {
+  flex: 1; height: 4px;
+  background: rgba(255,255,255,.05);
+  border-radius: 1px; overflow: hidden;
+}
+.xp-bar-fill {
+  height: 100%; border-radius: 1px;
+  background: linear-gradient(90deg, rgba(0,204,255,.4), var(--electric));
+  transition: width 1s ease;
+}
+
+/* ── MODAL BODY ── */
+.modal-body {
+  padding: 24px 28px;
+  display: flex; flex-direction: column; gap: 24px;
+}
+
+/* Section label */
+.sect-label {
+  font-family: 'Fira Code', monospace;
+  font-size: 9px; letter-spacing: 2.5px; text-transform: uppercase;
+  color: var(--soft); margin-bottom: 12px;
+  display: flex; align-items: center; gap: 8px;
+}
+.sect-label::before { content: '//'; color: var(--rim2); }
+.sect-label .xp-pill {
+  font-size: 9px; padding: 1px 7px;
+  background: rgba(180,255,0,.08);
+  border: 1px solid rgba(180,255,0,.18);
+  border-radius: 2px; color: var(--pulse);
+  margin-left: auto;
+}
+
+/* ── SLEEP SLIDER ── */
+.sleep-section {}
+.sleep-display {
+  display: flex; align-items: baseline; gap: 6px;
+  margin-bottom: 14px;
+}
+.sleep-val {
+  font-family: 'Archivo Black', sans-serif;
+  font-size: 52px; color: var(--head);
+  letter-spacing: -3px; line-height: 1;
+  transition: color .2s;
+}
+.sleep-val.good { color: var(--pulse); }
+.sleep-val.ok   { color: var(--gold); }
+.sleep-val.bad  { color: var(--ember); }
+.sleep-unit {
+  font-family: 'Fira Code', monospace;
+  font-size: 13px; color: var(--soft); letter-spacing: 1px;
+  margin-bottom: 6px;
+}
+.sleep-tag {
+  margin-left: 8px;
+  font-family: 'Fira Code', monospace;
+  font-size: 10px; padding: 3px 9px; border-radius: 3px;
+  transition: all .2s;
+}
+.stag-great { background: rgba(180,255,0,.1); border: 1px solid rgba(180,255,0,.25); color: var(--pulse); }
+.stag-ok    { background: rgba(255,193,7,.1); border: 1px solid rgba(255,193,7,.25); color: var(--gold); }
+.stag-bad   { background: rgba(255,92,0,.1); border: 1px solid rgba(255,92,0,.25); color: var(--ember); }
+
+/* Custom slider */
+.slider-wrap { position: relative; padding: 8px 0; }
+.custom-slider {
+  -webkit-appearance: none; appearance: none;
+  width: 100%; height: 6px;
+  background: var(--rim); border-radius: 3px; outline: none;
+  cursor: pointer; position: relative; z-index: 1;
+}
+.custom-slider::-webkit-slider-runnable-track {
+  height: 6px; border-radius: 3px;
+  background: linear-gradient(90deg, var(--pulse) 0%, var(--pulse) var(--pct, 60%), var(--rim) var(--pct, 60%));
+}
+.custom-slider.energy-slider::-webkit-slider-runnable-track {
+  background: linear-gradient(90deg, var(--electric) 0%, var(--electric) var(--pct, 60%), var(--rim) var(--pct, 60%));
+}
+.custom-slider.water-slider::-webkit-slider-runnable-track {
+  background: linear-gradient(90deg, var(--frost) 0%, var(--frost) var(--pct, 40%), var(--rim) var(--pct, 40%));
+}
+.custom-slider::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 20px; height: 20px; border-radius: 50%;
+  background: var(--head);
+  border: 2px solid var(--ink);
+  box-shadow: 0 0 0 3px rgba(180,255,0,.3), 0 2px 8px rgba(0,0,0,.5);
+  cursor: pointer; margin-top: -7px;
+  transition: box-shadow .15s, transform .15s;
+}
+.custom-slider.energy-slider::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px rgba(0,204,255,.3), 0 2px 8px rgba(0,0,0,.5);
+}
+.custom-slider.water-slider::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px rgba(77,170,255,.3), 0 2px 8px rgba(0,0,0,.5);
+}
+.custom-slider:active::-webkit-slider-thumb {
+  transform: scale(1.2);
+}
+.slider-marks {
+  display: flex; justify-content: space-between;
+  margin-top: 6px;
+  font-family: 'Fira Code', monospace;
+  font-size: 8px; color: var(--soft); letter-spacing: .5px;
+}
+
+/* ── ENERGY SLIDER ── */
+.energy-section {}
+.energy-display {
+  display: flex; align-items: center; gap: 12px;
+  margin-bottom: 14px;
+}
+.energy-val {
+  font-family: 'Archivo Black', sans-serif;
+  font-size: 52px; color: var(--head);
+  letter-spacing: -3px; line-height: 1;
+  transition: color .2s;
+}
+.energy-emojis {
+  display: flex; flex-direction: column; gap: 3px;
+}
+.energy-emoji-row {
+  font-size: 20px; transition: all .2s; filter: grayscale(1); opacity: .3;
+}
+.energy-emoji-row.active { filter: none; opacity: 1; }
+.energy-tag {
+  margin-left: 8px;
+  font-family: 'Fira Code', monospace;
+  font-size: 10px; padding: 3px 9px; border-radius: 3px;
+  transition: all .2s;
+}
+
+/* ── WATER SECTION ── */
+.water-section {}
+.water-quick {
+  display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap;
+}
+.water-btn {
+  flex: 1; min-width: 70px;
+  padding: 10px 8px;
+  background: rgba(77,170,255,.06);
+  border: 1px solid rgba(77,170,255,.15);
+  border-radius: 6px;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  cursor: pointer; transition: all .18s;
+}
+.water-btn:hover { background: rgba(77,170,255,.12); border-color: rgba(77,170,255,.3); transform: translateY(-2px); }
+.water-btn.active { background: rgba(77,170,255,.18); border-color: var(--frost); }
+.water-icon { font-size: 18px; }
+.water-amt {
+  font-family: 'Archivo Black', sans-serif;
+  font-size: 12px; color: var(--frost); letter-spacing: -.5px;
+}
+.water-lbl { font-family: 'Fira Code', monospace; font-size: 8px; color: var(--soft); letter-spacing: 1px; }
+
+.water-display {
+  display: flex; align-items: baseline; gap: 6px; margin-bottom: 4px;
+}
+.water-val {
+  font-family: 'Archivo Black', sans-serif;
+  font-size: 40px; color: var(--frost);
+  letter-spacing: -2px; line-height: 1;
+  transition: all .2s;
+}
+.water-unit { font-family: 'Fira Code', monospace; font-size: 12px; color: var(--soft); }
+.water-target { font-family: 'Fira Code', monospace; font-size: 9px; color: var(--soft); letter-spacing: 1px; }
+
+/* ── RECOVERY SCORE ── */
+.recovery-preview {
+  background: var(--surface);
+  border: 1px solid var(--rim);
+  border-radius: 10px;
+  padding: 14px 16px;
+  display: flex; align-items: center; gap: 14px;
+}
+.rec-score-wrap { position: relative; width: 56px; height: 56px; flex-shrink: 0; }
+.rec-score-wrap svg { transform: rotate(-90deg); }
+.rec-track { fill:none; stroke: var(--rim2); stroke-width: 4; }
+.rec-fill  { fill:none; stroke-width: 4; stroke-linecap: round;
+  stroke-dasharray: 138; transition: stroke-dashoffset .8s ease, stroke .4s; }
+.rec-center {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+}
+.rec-num {
+  font-family: 'Archivo Black', sans-serif;
+  font-size: 16px; color: var(--head); line-height: 1; letter-spacing: -1px;
+}
+.rec-info { flex: 1; }
+.rec-title {
+  font-family: 'Fira Code', monospace;
+  font-size: 9px; letter-spacing: 2px; text-transform: uppercase;
+  color: var(--soft); margin-bottom: 4px;
+}
+.rec-status {
+  font-family: 'Archivo Black', sans-serif;
+  font-size: 15px; color: var(--head); letter-spacing: -.5px;
+  margin-bottom: 4px; transition: color .3s;
+}
+.rec-note { font-size: 11px; color: var(--soft); line-height: 1.5; }
+
+/* ── FOOTER ── */
+.modal-foot {
+  padding: 0 28px 24px;
+  display: flex; flex-direction: column; gap: 10px;
+}
+
+.btn-submit {
+  width: 100%;
+  padding: 15px 24px;
+  border-radius: 8px;
+  border: none;
+  background: var(--electric);
+  font-family: 'Archivo Black', sans-serif;
+  font-size: 14px; color: var(--ink);
+  letter-spacing: -.5px;
+  cursor: pointer; transition: all .2s;
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  position: relative; overflow: hidden;
+}
+.btn-submit::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(135deg, rgba(255,255,255,.15), transparent);
+  opacity: 0; transition: opacity .2s;
+}
+.btn-submit:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(0,204,255,.4); }
+.btn-submit:hover::before { opacity: 1; }
+.btn-submit .xp-preview {
+  font-family: 'Fira Code', monospace; font-size: 10px;
+  background: rgba(0,0,0,.2); padding: 3px 8px; border-radius: 3px;
+}
+
+.btn-skip {
+  font-family: 'Fira Code', monospace; font-size: 10px;
+  color: var(--soft); text-align: center; cursor: pointer;
+  letter-spacing: 1px; transition: color .2s;
+}
+.btn-skip:hover { color: var(--body); }
+
+/* ── SUBMITTED STATE ── */
+.submitted-overlay {
+  position: absolute; inset: 0;
+  background: var(--deep);
+  border-radius: 20px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 16px;
+  opacity: 0; pointer-events: none;
+  transition: opacity .4s;
+  z-index: 10;
+}
+.submitted-overlay.show { opacity: 1; pointer-events: all; }
+
+.xp-burst {
+  font-family: 'Archivo Black', sans-serif;
+  font-size: 64px; color: var(--pulse);
+  letter-spacing: -3px; line-height: 1;
+  animation: burst .6s cubic-bezier(.22,1,.36,1) both;
+}
+@keyframes burst {
+  from { opacity:0; transform: scale(.4); }
+  to   { opacity:1; transform: scale(1); }
+}
+.xp-burst-label {
+  font-family: 'Fira Code', monospace; font-size: 10px;
+  letter-spacing: 3px; text-transform: uppercase;
+  color: var(--soft); text-align: center;
+}
+.streak-bump {
+  display: flex; align-items: center; gap: 10px;
+  background: rgba(180,255,0,.06);
+  border: 1px solid rgba(180,255,0,.18);
+  border-radius: 8px; padding: 12px 20px;
+  font-family: 'Archivo Black', sans-serif;
+}
+.streak-bump .fire { font-size: 28px; }
+.streak-bump .days { font-size: 28px; color: var(--pulse); letter-spacing: -1px; }
+.streak-bump .lbl { font-family: 'Fira Code', monospace; font-size: 9px; color: var(--soft); letter-spacing: 1px; text-transform: uppercase; margin-top: 2px; }
+.ai-note {
+  max-width: 300px; text-align: center;
+  font-size: 13px; color: var(--body); line-height: 1.65;
+}
+.ai-note strong { color: var(--head); }
+.btn-enter {
+  margin-top: 8px; padding: 13px 36px;
+  background: var(--electric); border: none; border-radius: 6px;
+  font-family: 'Archivo Black', sans-serif; font-size: 13px; color: var(--ink);
+  cursor: pointer; transition: all .2s; letter-spacing: -.5px;
+}
+.btn-enter:hover { transform: translateY(-2px); box-shadow: 0 6px 24px rgba(0,204,255,.4); }
+
+/* Particles */
+.particles {
+  position: absolute; inset: 0;
+  pointer-events: none; overflow: hidden; border-radius: 20px;
+}
+.particle {
+  position: absolute;
+  width: 6px; height: 6px; border-radius: 50%;
+  animation: particleFly 1.2s ease both;
+  opacity: 0;
+}
+@keyframes particleFly {
+  0%   { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(-120px) scale(0); }
+}
+
+/* ── DARK TIP ── */
+.coach-tip {
+  background: rgba(0,204,255,.04);
+  border: 1px solid rgba(0,204,255,.1);
+  border-radius: 8px; padding: 10px 14px;
+  display: flex; gap: 10px; align-items: flex-start;
+}
+.tip-icon { font-size: 16px; flex-shrink: 0; margin-top: 1px; }
+.tip-text { font-size: 11.5px; color: var(--body); line-height: 1.6; }
+.tip-text strong { color: var(--electric); }
+
+/* SCROLLBAR */
+::-webkit-scrollbar { width: 3px; }
+::-webkit-scrollbar-thumb { background: var(--rim2); }
+</style>
+</head>
+<body>
+
+<div class="stripe"></div>
+
+<!-- Blurred app behind modal -->
+<div class="app-bg">
+  <div class="app-nav">
+    <div class="app-nav-item"></div>
+    <div class="app-nav-item" style="height:28px;opacity:.4"></div>
+    <div class="app-nav-item" style="height:28px;opacity:.3"></div>
+    <div class="app-nav-item" style="height:28px;opacity:.3"></div>
+    <div class="app-nav-item" style="height:28px;opacity:.2"></div>
+  </div>
+  <div class="app-main">
+    <div class="app-row"></div>
+    <div class="app-row"></div>
+    <div class="app-row"></div>
+    <div class="app-row" style="height:48px;opacity:.2"></div>
+  </div>
+</div>
+
+<div class="overlay"></div>
+
+<!-- ── MODAL ── -->
+<div class="modal">
+<div class="modal-card" id="modalCard">
+
+  <!-- Submitted overlay -->
+  <div class="submitted-overlay" id="submittedOverlay">
+    <div class="particles" id="particles"></div>
+    <div class="xp-burst" id="xpBurst">+20 XP</div>
+    <div class="xp-burst-label">Sleep registrado · Recovery calculado</div>
+    <div class="streak-bump">
+      <div class="fire">🔥</div>
+      <div>
+        <div class="days" id="submittedStreak">19</div>
+        <div class="lbl">dias de streak</div>
+      </div>
+    </div>
+    <div class="ai-note" id="aiNote">
+      Carregando análise do Coach...
+    </div>
+    <button class="btn-enter" onclick="enterApp()">Entrar no APEX →</button>
+  </div>
+
+  <!-- HEADER -->
+  <div class="modal-head">
+    <div class="head-top">
+      <div>
+        <div class="head-greeting">Check-in matinal</div>
+        <div class="head-title">Bom dia, Lucas 👋</div>
+        <div class="head-date" id="headDate">TER · 21 DE MAIO · 07:14</div>
+      </div>
+      <div class="streak-badge">
+        <div class="streak-fire">🔥</div>
+        <div class="streak-num">18</div>
+        <div class="streak-lbl">dias</div>
+      </div>
+    </div>
+    <div class="xp-mini">
+      <div class="xp-mini-label">XP <strong>2.340</strong> / 3.000</div>
+      <div class="xp-bar-track">
+        <div class="xp-bar-fill" style="width:78%"></div>
+      </div>
+      <div class="xp-mini-label" style="color:var(--soft)">Nível 23</div>
+    </div>
+  </div>
+
+  <!-- BODY -->
+  <div class="modal-body">
+
+    <!-- ── SLEEP ── -->
+    <div class="sleep-section">
+      <div class="sect-label">
+        Sono de ontem
+        <span class="xp-pill">+20 XP</span>
+      </div>
+      <div class="sleep-display">
+        <span class="sleep-val ok" id="sleepVal">7.0</span>
+        <span class="sleep-unit">horas</span>
+        <span class="sleep-tag stag-ok" id="sleepTag">dentro da meta</span>
+      </div>
+      <div class="slider-wrap">
+        <input
+          type="range" id="sleepSlider"
+          class="custom-slider"
+          min="3" max="12" step="0.5" value="7"
+          oninput="updateSleep(this.value)"
+        >
+        <div class="slider-marks">
+          <span>3h</span><span>5h</span><span>6h</span>
+          <span>7h</span><span>8h</span><span>9h</span>
+          <span>10h</span><span>12h</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── ENERGY ── -->
+    <div class="energy-section">
+      <div class="sect-label">Como você está se sentindo?</div>
+      <div class="energy-display">
+        <span class="energy-val" id="energyVal" style="color:var(--gold)">6</span>
+        <span class="sleep-unit">/10</span>
+        <span class="energy-tag" id="energyTag" style="background:rgba(255,193,7,.1);border:1px solid rgba(255,193,7,.25);color:var(--gold)">ok</span>
+        <div class="energy-emojis" id="energyEmojis">
+          <div class="energy-emoji-row active" data-min="8">💪</div>
+          <div class="energy-emoji-row active" data-min="5">😐</div>
+          <div class="energy-emoji-row active" data-min="1">😴</div>
+        </div>
+      </div>
+      <div class="slider-wrap">
+        <input
+          type="range" id="energySlider"
+          class="custom-slider energy-slider"
+          min="1" max="10" step="1" value="6"
+          oninput="updateEnergy(this.value)"
+        >
+        <div class="slider-marks">
+          <span>1</span><span>2</span><span>3</span><span>4</span>
+          <span>5</span><span>6</span><span>7</span><span>8</span>
+          <span>9</span><span>10</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── WATER ── -->
+    <div class="water-section">
+      <div class="sect-label">
+        Água já ingerida hoje
+        <span class="xp-pill" style="background:rgba(77,170,255,.08);border-color:rgba(77,170,255,.2);color:var(--frost)">+15 XP ao bater meta</span>
+      </div>
+      <div class="water-display">
+        <span class="water-val" id="waterVal">0</span>
+        <span class="water-unit">ml</span>
+        <span class="water-target" style="margin-left:8px">/ 3.000 ml meta</span>
+      </div>
+      <div class="water-quick">
+        <div class="water-btn" onclick="addWater(200)">
+          <div class="water-icon">🥤</div>
+          <div class="water-amt">200ml</div>
+          <div class="water-lbl">copo</div>
+        </div>
+        <div class="water-btn" onclick="addWater(350)">
+          <div class="water-icon">🍵</div>
+          <div class="water-amt">350ml</div>
+          <div class="water-lbl">caneca</div>
+        </div>
+        <div class="water-btn" onclick="addWater(500)">
+          <div class="water-icon">🧴</div>
+          <div class="water-amt">500ml</div>
+          <div class="water-lbl">garrafa</div>
+        </div>
+        <div class="water-btn" onclick="addWater(1000)">
+          <div class="water-icon">💧</div>
+          <div class="water-amt">1.000ml</div>
+          <div class="water-lbl">1 litro</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── RECOVERY PREVIEW ── -->
+    <div class="recovery-preview" id="recoveryPreview">
+      <div class="rec-score-wrap">
+        <svg width="56" height="56" viewBox="0 0 56 56">
+          <circle class="rec-track" cx="28" cy="28" r="22"/>
+          <circle class="rec-fill" id="recCircle" cx="28" cy="28" r="22"
+            stroke="var(--gold)"
+            stroke-dashoffset="46"/>
+        </svg>
+        <div class="rec-center">
+          <div class="rec-num" id="recNum">67</div>
+        </div>
+      </div>
+      <div class="rec-info">
+        <div class="rec-title">// Recovery Score</div>
+        <div class="rec-status" id="recStatus" style="color:var(--gold)">Moderado</div>
+        <div class="rec-note" id="recNote">Volume de treino normal. Evite PRs hoje.</div>
+      </div>
+    </div>
+
+    <!-- Coach tip -->
+    <div class="coach-tip" id="coachTip">
+      <div class="tip-icon">🤖</div>
+      <div class="tip-text" id="tipText">
+        Com <strong>7h de sono</strong> e energia <strong>6/10</strong>, seu recovery está moderado. Ontem foi Pull B pesado — hoje é bom manter o volume mas sem tentar PRs no supino.
+      </div>
+    </div>
+
+  </div>
+
+  <!-- FOOTER -->
+  <div class="modal-foot">
+    <button class="btn-submit" id="submitBtn" onclick="submit()">
+      Registrar check-in
+      <span class="xp-preview" id="xpPreview">+20 XP</span>
+    </button>
+    <div class="btn-skip" onclick="skip()">Pular por hoje — perder streak ⚠</div>
+  </div>
+
+</div>
+</div>
+
+<script>
+// ── STATE ──
+let water = 0;
+let sleep = 7.0;
+let energy = 6;
+
+// Set live date
+const now = new Date();
+const days = ['DOM','SEG','TER','QUA','QUI','SEX','SAB'];
+const months = ['JAN','FEV','MAR','ABR','MAI','JUN','JUL','AGO','SET','OUT','NOV','DEZ'];
+const h = now.getHours().toString().padStart(2,'0');
+const m = now.getMinutes().toString().padStart(2,'0');
+document.getElementById('headDate').textContent =
+  `${days[now.getDay()]} · ${now.getDate()} DE ${months[now.getMonth()]} · ${h}:${m}`;
+
+// ── SLEEP ──
+function updateSleep(val) {
+  sleep = parseFloat(val);
+  const el = document.getElementById('sleepVal');
+  const tag = document.getElementById('sleepTag');
+  el.textContent = sleep % 1 === 0 ? sleep + '.0' : sleep;
+
+  // track fill
+  const s = document.getElementById('sleepSlider');
+  const pct = ((sleep - 3) / (12 - 3)) * 100;
+  s.style.setProperty('--pct', pct + '%');
+
+  if (sleep >= 8) {
+    el.className = 'sleep-val good';
+    tag.className = 'sleep-tag stag-great';
+    tag.textContent = 'excelente 💪';
+  } else if (sleep >= 6.5) {
+    el.className = 'sleep-val ok';
+    tag.className = 'sleep-tag stag-ok';
+    tag.textContent = 'dentro da meta';
+  } else {
+    el.className = 'sleep-val bad';
+    tag.className = 'sleep-tag stag-bad';
+    tag.textContent = 'abaixo da meta ⚠';
+  }
+  updateRecovery();
+  updateTip();
+  updateXpPreview();
+}
+
+// ── ENERGY ──
+function updateEnergy(val) {
+  energy = parseInt(val);
+  const el = document.getElementById('energyVal');
+  const tag = document.getElementById('energyTag');
+  el.textContent = energy;
+
+  const s = document.getElementById('energySlider');
+  const pct = ((energy - 1) / 9) * 100;
+  s.style.setProperty('--pct', pct + '%');
+
+  const emojis = document.getElementById('energyEmojis').children;
+  for (let e of emojis) {
+    const min = parseInt(e.dataset.min);
+    e.classList.toggle('active', energy >= min);
+  }
+
+  if (energy >= 8) {
+    el.style.color = 'var(--pulse)';
+    tag.style.cssText = 'background:rgba(180,255,0,.1);border:1px solid rgba(180,255,0,.25);color:var(--pulse)';
+    tag.textContent = 'ótimo';
+  } else if (energy >= 5) {
+    el.style.color = 'var(--gold)';
+    tag.style.cssText = 'background:rgba(255,193,7,.1);border:1px solid rgba(255,193,7,.25);color:var(--gold)';
+    tag.textContent = 'ok';
+  } else {
+    el.style.color = 'var(--ember)';
+    tag.style.cssText = 'background:rgba(255,92,0,.1);border:1px solid rgba(255,92,0,.25);color:var(--ember)';
+    tag.textContent = 'cansado';
+  }
+  updateRecovery();
+  updateTip();
+}
+
+// ── WATER ──
+function addWater(ml) {
+  water = Math.min(water + ml, 5000);
+  document.getElementById('waterVal').textContent = water.toLocaleString('pt-BR');
+  updateXpPreview();
+}
+
+// ── RECOVERY SCORE ──
+function updateRecovery() {
+  // Simple formula: sleep (0-100) + energy (0-100) weighted
+  const sleepScore = Math.min(100, ((sleep - 3) / 6) * 100);
+  const energyScore = (energy / 10) * 100;
+  const score = Math.round(sleepScore * 0.6 + energyScore * 0.4);
+
+  document.getElementById('recNum').textContent = score;
+
+  // Circle: circumference = 138, fill based on score
+  const offset = 138 - (138 * score / 100);
+  const circle = document.getElementById('recCircle');
+  circle.style.strokeDashoffset = offset;
+
+  let color, status, note;
+  if (score >= 80) {
+    color = 'var(--pulse)'; status = 'Ótimo'; note = 'Corpo bem recuperado. Pode ir nos PRs hoje.';
+    circle.style.stroke = 'var(--pulse)';
+  } else if (score >= 60) {
+    color = 'var(--gold)'; status = 'Moderado'; note = 'Volume normal. Evite PRs máximos hoje.';
+    circle.style.stroke = 'var(--gold)';
+  } else if (score >= 40) {
+    color = 'var(--ember)'; status = 'Baixo'; note = 'Considere reduzir 20% da intensidade.';
+    circle.style.stroke = 'var(--ember)';
+  } else {
+    color = '#e74c3c'; status = 'Crítico'; note = 'Descanso ativo recomendado hoje.';
+    circle.style.stroke = '#e74c3c';
+  }
+
+  const recStatus = document.getElementById('recStatus');
+  recStatus.textContent = status;
+  recStatus.style.color = color;
+  document.getElementById('recNote').textContent = note;
+}
+
+// ── COACH TIP ──
+function updateTip() {
+  const tips = {
+    great: `Com <strong>${sleep}h de sono</strong> e energia <strong>${energy}/10</strong> — recovery está ótimo. Hoje é dia de ir com tudo. Se tiver Push A, é uma boa sessão para tentar PR no supino.`,
+    ok:    `Com <strong>${sleep}h de sono</strong> e energia <strong>${energy}/10</strong>, seu recovery está moderado. Ontem foi Pull B pesado — mantenha volume mas sem bater na parede nos PRs.`,
+    bad:   `Sono de <strong>${sleep}h</strong> e energia <strong>${energy}/10</strong> indicam recuperação baixa. Recomendo reduzir a intensidade hoje em ~20%. Não pule o treino — só regule.`,
+    rest:  `Sono de <strong>${sleep}h</strong> e energia <strong>${energy}/10</strong>. Recovery crítico. Considere um descanso ativo hoje — caminhada, mobilidade ou natação leve.`,
+  };
+  const score = Math.min(100, ((sleep-3)/6)*100)*0.6 + (energy/10)*100*0.4;
+  let key = score>=80?'great':score>=60?'ok':score>=40?'bad':'rest';
+  document.getElementById('tipText').innerHTML = tips[key];
+}
+
+// ── XP PREVIEW ──
+function updateXpPreview() {
+  let xp = 20; // sleep base
+  if (water >= 3000) xp += 15;
+  else if (water >= 1500) xp += 8;
+  document.getElementById('xpPreview').textContent = `+${xp} XP`;
+}
+
+// ── SUBMIT ──
+function submit() {
+  // Calc total XP
+  let xp = 20;
+  if (water >= 3000) xp += 15;
+  else if (water >= 1500) xp += 8;
+
+  const overlay = document.getElementById('submittedOverlay');
+  document.getElementById('xpBurst').textContent = `+${xp} XP`;
+  document.getElementById('submittedStreak').textContent = '19';
+
+  // Dynamic AI note
+  const score = Math.min(100, ((sleep-3)/6)*100)*0.6 + (energy/10)*100*0.4;
+  let aiMsg;
+  if (score >= 80) {
+    aiMsg = `<strong>Recovery ótimo hoje.</strong> Dormiu bem, energia alta. Pode ir nos PRs se for Push A. Coach IA está pronto para o dia.`;
+  } else if (score >= 60) {
+    aiMsg = `<strong>Recovery moderado.</strong> Volume normal mas sem forçar PRs. Hidrate bem e o dia vai render.`;
+  } else {
+    aiMsg = `<strong>Recovery baixo.</strong> Recomendo intensidade reduzida hoje. Priorize alimentação e hidratação.`;
+  }
+  document.getElementById('aiNote').innerHTML = aiMsg;
+
+  // Spawn particles
+  spawnParticles();
+
+  overlay.classList.add('show');
+}
+
+function skip() {
+  if (confirm('Pular o check-in vai quebrar seu streak de 18 dias. Tem certeza?')) {
+    alert('Streak mantido por hoje. Lembre de fazer o check-in amanhã!');
+  }
+}
+
+function enterApp() {
+  alert('✅ Check-in salvo no Supabase!\n\nRedirecionando para a Aba 01 — Perfil...');
+}
+
+// ── PARTICLES ──
+function spawnParticles() {
+  const container = document.getElementById('particles');
+  const colors = ['#B4FF00','#00CCFF','#FF5C00','#FF3CAC','#FFC107'];
+  const card = document.getElementById('modalCard');
+  const rect = card.getBoundingClientRect();
+
+  for (let i = 0; i < 20; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    p.style.cssText = `
+      background: ${colors[Math.floor(Math.random()*colors.length)]};
+      left: ${20 + Math.random()*60}%;
+      top: ${30 + Math.random()*40}%;
+      animation-delay: ${Math.random()*.4}s;
+      animation-duration: ${.8+Math.random()*.6}s;
+    `;
+    container.appendChild(p);
+    setTimeout(() => p.remove(), 1500);
+  }
+}
+
+// ── INIT ──
+updateSleep(7);
+updateEnergy(6);
+updateXpPreview();
+
+// init slider tracks
+document.getElementById('sleepSlider').style.setProperty('--pct', ((7-3)/(12-3)*100)+'%');
+document.getElementById('energySlider').style.setProperty('--pct', ((6-1)/9*100)+'%');
+</script>
+
+</body>
+</html>

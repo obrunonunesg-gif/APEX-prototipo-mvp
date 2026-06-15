@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>APEX — Badge & XP Overlay</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;500;600&family=Fira+Code:wght@400;500&display=swap');
+
+:root{
+  --ink:#07090D; --deep:#0A0F16; --surface:#0F161F;
+  --card:#141C27; --rim:#1A2435; --rim2:#223040;
+  --electric:#00CCFF; --pulse:#B4FF00; --ember:#FF5C00;
+  --frost:#4DAAFF; --candy:#FF3CAC; --gold:#FFC107;
+  --body:#8BA0B8; --soft:#3A5068; --head:#E8F4FF;
+}
+
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{height:100%;overflow:hidden;}
+body{background:var(--ink);color:var(--body);font-family:'Archivo',sans-serif;display:flex;align-items:center;justify-content:center;}
+
+/* APP BACKGROUND — blurred */
+.app-bg{
+  position:fixed;inset:0;z-index:0;
+  display:grid;grid-template-columns:260px 1fr;
+  filter:blur(4px) brightness(.4) saturate(.6);
+  pointer-events:none;overflow:hidden;
+}
+.app-nav{background:var(--surface);border-right:1px solid var(--rim);padding:20px 16px;display:flex;flex-direction:column;gap:10px;}
+.app-nav-item{height:32px;border-radius:6px;background:var(--card);}
+.app-main{padding:24px;display:flex;flex-direction:column;gap:14px;}
+.app-row{border-radius:8px;background:var(--card);}
+
+body::after{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.02) 2px,rgba(0,0,0,.02) 4px);pointer-events:none;z-index:999;}
+
+/* STRIPE */
+.stripe{position:fixed;top:0;left:0;right:0;height:3px;z-index:500;background:linear-gradient(90deg,var(--electric),var(--pulse),var(--ember),var(--candy));}
+
+/* ── OVERLAY DIM ── */
+.overlay-dim{
+  position:fixed;inset:0;z-index:100;
+  background:rgba(7,9,13,.82);
+  backdrop-filter:blur(10px) saturate(.7);
+  display:flex;align-items:center;justify-content:center;
+  padding:20px;
+}
+
+/* ── PARTICLES ── */
+.particles-canvas{
+  position:fixed;inset:0;z-index:98;
+  pointer-events:none;overflow:hidden;
+}
+.particle{
+  position:absolute;border-radius:50%;
+  animation:particleFly var(--dur,1.2s) ease both;
+  opacity:0;
+}
+@keyframes particleFly{
+  0%{opacity:1;transform:translate(0,0) scale(1) rotate(0deg);}
+  100%{opacity:0;transform:translate(var(--tx,0px),var(--ty,-150px)) scale(0) rotate(var(--rot,180deg));}
+}
+
+/* ── OVERLAY CARD ── */
+.badge-card{
+  position:relative;z-index:200;
+  width:100%;max-width:440px;
+  background:var(--deep);
+  border-radius:20px;overflow:hidden;
+  animation:cardReveal .5s cubic-bezier(.22,1,.36,1) both;
+}
+@keyframes cardReveal{
+  from{opacity:0;transform:scale(.85) translateY(30px);}
+  to{opacity:1;transform:scale(1) translateY(0);}
+}
+
+/* Glow border — changes per type */
+.badge-card.type-pr{box-shadow:0 0 0 1px rgba(180,255,0,.4),0 0 60px rgba(180,255,0,.15),0 40px 80px rgba(0,0,0,.7);}
+.badge-card.type-streak{box-shadow:0 0 0 1px rgba(255,92,0,.4),0 0 60px rgba(255,92,0,.15),0 40px 80px rgba(0,0,0,.7);}
+.badge-card.type-level{box-shadow:0 0 0 1px rgba(0,204,255,.4),0 0 60px rgba(0,204,255,.15),0 40px 80px rgba(0,0,0,.7);}
+.badge-card.type-badge{box-shadow:0 0 0 1px rgba(255,60,172,.4),0 0 60px rgba(255,60,172,.15),0 40px 80px rgba(0,0,0,.7);}
+.badge-card.type-photo{box-shadow:0 0 0 1px rgba(255,193,7,.4),0 0 60px rgba(255,193,7,.15),0 40px 80px rgba(0,0,0,.7);}
+
+/* Top accent line */
+.badge-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;z-index:1;}
+.badge-card.type-pr::before{background:linear-gradient(90deg,transparent,var(--pulse),transparent);}
+.badge-card.type-streak::before{background:linear-gradient(90deg,transparent,var(--ember),transparent);}
+.badge-card.type-level::before{background:linear-gradient(90deg,transparent,var(--electric),transparent);}
+.badge-card.type-badge::before{background:linear-gradient(90deg,transparent,var(--candy),transparent);}
+.badge-card.type-photo::before{background:linear-gradient(90deg,transparent,var(--gold),transparent);}
+
+/* ── BADGE VISUAL TOP ── */
+.badge-top{
+  padding:36px 32px 28px;
+  text-align:center;
+  position:relative;overflow:hidden;
+}
+.badge-top::before{
+  content:'';position:absolute;inset:0;
+  opacity:.06;
+}
+.type-pr .badge-top::before{background:radial-gradient(ellipse at 50% 0%,var(--pulse),transparent 70%);}
+.type-streak .badge-top::before{background:radial-gradient(ellipse at 50% 0%,var(--ember),transparent 70%);}
+.type-level .badge-top::before{background:radial-gradient(ellipse at 50% 0%,var(--electric),transparent 70%);}
+.type-badge .badge-top::before{background:radial-gradient(ellipse at 50% 0%,var(--candy),transparent 70%);}
+.type-photo .badge-top::before{background:radial-gradient(ellipse at 50% 0%,var(--gold),transparent 70%);}
+
+/* Event type label */
+.event-type-label{
+  font-family:'Fira Code',monospace;font-size:9px;letter-spacing:3px;text-transform:uppercase;
+  margin-bottom:20px;display:flex;align-items:center;justify-content:center;gap:10px;
+}
+.event-type-label::before,.event-type-label::after{content:'//';opacity:.4;}
+
+/* Badge icon wrap */
+.badge-icon-wrap{
+  position:relative;width:120px;height:120px;margin:0 auto 20px;
+}
+.badge-ring-outer{
+  position:absolute;inset:0;border-radius:50%;
+  border:2px solid;animation:spinSlow 6s linear infinite;
+}
+.badge-ring-inner{
+  position:absolute;inset:8px;border-radius:50%;
+  border:1px dashed;opacity:.4;animation:spinSlow 4s linear infinite reverse;
+}
+.badge-icon-bg{
+  position:absolute;inset:14px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-size:48px;
+  animation:iconPop .6s cubic-bezier(.22,1,.36,1) .1s both;
+}
+@keyframes iconPop{
+  from{transform:scale(0) rotate(-20deg);}
+  to{transform:scale(1) rotate(0);}
+}
+@keyframes spinSlow{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+
+/* Glow dot ring around icon */
+.glow-dots{
+  position:absolute;inset:0;
+  animation:spinSlow 8s linear infinite;
+}
+.glow-dot{
+  position:absolute;width:6px;height:6px;border-radius:50%;
+  top:50%;left:50%;transform-origin:0 0;
+}
+
+/* Type-specific icon styling */
+.type-pr .badge-ring-outer{border-color:rgba(180,255,0,.5);}
+.type-pr .badge-ring-inner{border-color:rgba(180,255,0,.4);}
+.type-pr .badge-icon-bg{background:rgba(180,255,0,.08);}
+
+.type-streak .badge-ring-outer{border-color:rgba(255,92,0,.5);}
+.type-streak .badge-ring-inner{border-color:rgba(255,92,0,.4);}
+.type-streak .badge-icon-bg{background:rgba(255,92,0,.08);}
+
+.type-level .badge-ring-outer{border-color:rgba(0,204,255,.5);}
+.type-level .badge-ring-inner{border-color:rgba(0,204,255,.4);}
+.type-level .badge-icon-bg{background:rgba(0,204,255,.08);}
+
+.type-badge .badge-ring-outer{border-color:rgba(255,60,172,.5);}
+.type-badge .badge-ring-inner{border-color:rgba(255,60,172,.4);}
+.type-badge .badge-icon-bg{background:rgba(255,60,172,.08);}
+
+.type-photo .badge-ring-outer{border-color:rgba(255,193,7,.5);}
+.type-photo .badge-ring-inner{border-color:rgba(255,193,7,.4);}
+.type-photo .badge-icon-bg{background:rgba(255,193,7,.08);}
+
+/* Badge headline */
+.badge-headline{
+  font-family:'Archivo Black',sans-serif;
+  font-size:clamp(26px,6vw,36px);color:var(--head);
+  letter-spacing:-1.5px;line-height:.95;margin-bottom:8px;
+  animation:fadeUp .4s ease .2s both;
+}
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.badge-sub{
+  font-size:14px;color:var(--body);line-height:1.55;
+  animation:fadeUp .4s ease .3s both;max-width:320px;margin:0 auto;
+}
+.badge-sub strong{color:var(--head);}
+
+/* ── XP BURST ── */
+.xp-burst-wrap{
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  margin-top:20px;
+  animation:fadeUp .4s ease .4s both;
+}
+.xp-burst{
+  font-family:'Archivo Black',sans-serif;
+  font-size:44px;letter-spacing:-2px;line-height:1;
+  animation:xpPop .5s cubic-bezier(.22,1,.36,1) .35s both;
+}
+@keyframes xpPop{
+  0%{opacity:0;transform:scale(.4);}
+  70%{transform:scale(1.15);}
+  100%{opacity:1;transform:scale(1);}
+}
+.xp-label-col{text-align:left;}
+.xp-gained{font-family:'Fira Code',monospace;font-size:10px;letter-spacing:2px;text-transform:uppercase;}
+.xp-total{font-family:'Fira Code',monospace;font-size:11px;color:var(--soft);margin-top:2px;}
+
+/* ── XP BAR ── */
+.xp-bar-section{
+  padding:0 32px 20px;
+  animation:fadeUp .4s ease .5s both;
+}
+.xp-bar-meta{display:flex;justify-content:space-between;margin-bottom:6px;}
+.xp-bar-lbl{font-family:'Fira Code',monospace;font-size:9px;letter-spacing:1.5px;text-transform:uppercase;color:var(--soft);}
+.xp-bar-lbl strong{color:var(--head);}
+.xp-bar-track{
+  height:8px;background:rgba(255,255,255,.05);
+  border-radius:4px;overflow:hidden;position:relative;
+}
+.xp-bar-prev{height:100%;border-radius:4px;background:rgba(0,204,255,.25);position:absolute;left:0;top:0;}
+.xp-bar-new{
+  height:100%;border-radius:4px;
+  background:linear-gradient(90deg,rgba(0,204,255,.4),var(--electric));
+  position:absolute;left:0;top:0;
+  animation:xpBarGrow .8s cubic-bezier(.22,1,.36,1) .6s both;
+}
+@keyframes xpBarGrow{from{width:var(--prev-w,60%)}to{width:var(--new-w,78%)}}
+.xp-bar-new::after{content:'';position:absolute;right:0;top:0;bottom:0;width:4px;background:var(--electric);filter:blur(3px);}
+.xp-next-level{text-align:center;font-family:'Fira Code',monospace;font-size:9px;color:var(--soft);margin-top:6px;}
+.xp-next-level em{color:var(--electric);font-style:normal;}
+
+/* ── SECONDARY STATS (attr bump) ── */
+.attr-bump{
+  padding:0 32px 20px;
+  display:flex;gap:8px;
+  animation:fadeUp .4s ease .55s both;
+}
+.attr-chip{
+  flex:1;background:var(--surface);border:1px solid var(--rim);
+  border-radius:6px;padding:9px 10px;text-align:center;
+}
+.attr-chip-icon{font-size:16px;margin-bottom:3px;}
+.attr-chip-name{font-family:'Fira Code',monospace;font-size:8px;letter-spacing:1px;color:var(--soft);text-transform:uppercase;margin-bottom:4px;}
+.attr-chip-delta{font-family:'Archivo Black',sans-serif;font-size:14px;letter-spacing:-.5px;}
+.d-pulse{color:var(--pulse);}
+.d-electric{color:var(--electric);}
+.d-gold{color:var(--gold);}
+
+/* ── SEPARATOR ── */
+.sep{height:1px;background:var(--rim);margin:0 24px 20px;}
+
+/* ── AI COACH MESSAGE ── */
+.coach-msg{
+  padding:0 24px 18px;
+  display:flex;gap:12px;align-items:flex-start;
+  animation:fadeUp .4s ease .6s both;
+}
+.coach-av{
+  width:32px;height:32px;border-radius:50%;flex-shrink:0;
+  background:linear-gradient(135deg,rgba(0,204,255,.2),rgba(180,255,0,.1));
+  border:1px solid rgba(0,204,255,.2);
+  display:flex;align-items:center;justify-content:center;font-size:14px;
+}
+.coach-bubble{
+  background:var(--card);border:1px solid var(--rim);
+  border-radius:3px 10px 10px 10px;
+  padding:11px 14px;font-size:12.5px;color:var(--body);line-height:1.6;flex:1;
+}
+.coach-bubble strong{color:var(--head);}
+.coach-bubble .hi{font-weight:600;}
+
+/* ── ACTION BUTTONS ── */
+.badge-actions{
+  padding:0 24px 24px;
+  display:flex;gap:8px;
+  animation:fadeUp .4s ease .65s both;
+}
+.btn-share{
+  flex:1;padding:12px;border-radius:6px;
+  background:rgba(255,255,255,.04);border:1px solid var(--rim);
+  font-family:'Fira Code',monospace;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;
+  color:var(--soft);cursor:pointer;transition:all .18s;
+  display:flex;align-items:center;justify-content:center;gap:7px;
+}
+.btn-share:hover{border-color:var(--rim2);color:var(--body);}
+.btn-continue{
+  flex:2;padding:12px;border-radius:6px;border:none;
+  font-family:'Archivo Black',sans-serif;font-size:13px;letter-spacing:-.5px;
+  cursor:pointer;transition:all .2s;
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  position:relative;overflow:hidden;
+}
+.btn-continue::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,.15),transparent);opacity:0;transition:opacity .18s;}
+.btn-continue:hover::before{opacity:1;}
+.btn-continue:hover{transform:translateY(-2px);}
+
+/* ── LEVEL UP SPECIAL ── */
+.level-up-reveal{
+  padding:20px 32px 18px;text-align:center;
+  animation:fadeUp .4s ease .25s both;
+}
+.level-badge{
+  display:inline-flex;align-items:center;gap:10px;
+  padding:8px 18px;border-radius:4px;
+  font-family:'Archivo Black',sans-serif;font-size:14px;letter-spacing:.5px;
+  margin-bottom:10px;
+}
+.prev-level{background:rgba(255,255,255,.05);border:1px solid var(--rim);color:var(--soft);}
+.arrow-lvl{font-size:18px;color:var(--soft);}
+.new-level{background:rgba(0,204,255,.1);border:1px solid rgba(0,204,255,.3);color:var(--electric);animation:levelPop .5s cubic-bezier(.22,1,.36,1) .4s both;}
+@keyframes levelPop{from{opacity:0;transform:scale(.7)}50%{transform:scale(1.1)}to{opacity:1;transform:scale(1)}}
+.unlocked-note{font-family:'Fira Code',monospace;font-size:9px;color:var(--soft);letter-spacing:1px;text-transform:uppercase;}
+.unlocked-note em{color:var(--electric);font-style:normal;}
+
+/* ── TYPE SELECTOR (demo controls) ── */
+.demo-controls{
+  position:fixed;bottom:24px;left:50%;transform:translateX(-50%);
+  z-index:600;
+  display:flex;gap:6px;
+  background:rgba(10,15,22,.95);border:1px solid var(--rim);
+  border-radius:10px;padding:10px 14px;
+  backdrop-filter:blur(10px);
+}
+.demo-btn{
+  padding:7px 14px;border-radius:5px;
+  font-family:'Fira Code',monospace;font-size:9px;letter-spacing:1.5px;text-transform:uppercase;
+  border:1px solid var(--rim);color:var(--soft);
+  cursor:pointer;transition:all .18s;background:transparent;
+}
+.demo-btn:hover{border-color:var(--rim2);color:var(--body);}
+.demo-btn.active-pr{background:rgba(180,255,0,.1);border-color:rgba(180,255,0,.3);color:var(--pulse);}
+.demo-btn.active-streak{background:rgba(255,92,0,.1);border-color:rgba(255,92,0,.3);color:var(--ember);}
+.demo-btn.active-level{background:rgba(0,204,255,.1);border-color:rgba(0,204,255,.3);color:var(--electric);}
+.demo-btn.active-badge{background:rgba(255,60,172,.1);border-color:rgba(255,60,172,.3);color:var(--candy);}
+.demo-btn.active-photo{background:rgba(255,193,7,.1);border-color:rgba(255,193,7,.3);color:var(--gold);}
+.demo-label{font-family:'Fira Code',monospace;font-size:8px;color:var(--soft);display:flex;align-items:center;margin-right:4px;letter-spacing:1px;white-space:nowrap;}
+
+/* streak counter */
+.streak-number-big{
+  font-family:'Archivo Black',sans-serif;
+  font-size:80px;color:var(--ember);
+  letter-spacing:-4px;line-height:1;
+  text-shadow:0 0 40px rgba(255,92,0,.4);
+  animation:xpPop .5s cubic-bezier(.22,1,.36,1) .2s both;
+}
+</style>
+</head>
+<body>
+
+<div class="stripe"></div>
+
+<!-- APP BACKGROUND -->
+<div class="app-bg">
+  <div class="app-nav">
+    <div class="app-nav-item"></div>
+    <div class="app-nav-item" style="height:24px;opacity:.5"></div>
+    <div class="app-nav-item" style="height:24px;opacity:.4"></div>
+    <div class="app-nav-item" style="height:24px;opacity:.3"></div>
+  </div>
+  <div class="app-main">
+    <div class="app-row" style="height:80px;opacity:.7"></div>
+    <div class="app-row" style="height:140px;opacity:.5"></div>
+    <div class="app-row" style="height:60px;opacity:.3"></div>
+    <div class="app-row" style="height:50px;opacity:.2"></div>
+  </div>
+</div>
+
+<!-- PARTICLES CANVAS -->
+<div class="particles-canvas" id="particlesCanvas"></div>
+
+<!-- DIM -->
+<div class="overlay-dim">
+
+  <!-- ── BADGE CARD ── -->
+  <div class="badge-card type-pr" id="badgeCard">
+
+    <!-- PR OVERLAY (default) -->
+    <div id="content-pr">
+      <div class="badge-top">
+        <div class="event-type-label" style="color:var(--pulse)">Recorde Pessoal</div>
+
+        <div class="badge-icon-wrap">
+          <div class="badge-ring-outer"></div>
+          <div class="badge-ring-inner"></div>
+          <div class="glow-dots" id="glowDots-pr"></div>
+          <div class="badge-icon-bg">🏆</div>
+        </div>
+
+        <div class="badge-headline">Novo PR!</div>
+        <div class="badge-sub">
+          <strong>Supino Reto com Barra</strong><br>
+          102.5 kg · 6 reps · +7.5kg acima do anterior
+        </div>
+
+        <div class="xp-burst-wrap">
+          <div class="xp-burst" style="color:var(--pulse)">+100</div>
+          <div class="xp-label-col">
+            <div class="xp-gained" style="color:var(--pulse)">XP Ganhos</div>
+            <div class="xp-total">Total hoje: 340 XP</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="xp-bar-section">
+        <div class="xp-bar-meta">
+          <span class="xp-bar-lbl">Nível <strong>23</strong> — Gold</span>
+          <span class="xp-bar-lbl"><strong>2.440</strong> / 3.000 XP</span>
+        </div>
+        <div class="xp-bar-track">
+          <div class="xp-bar-prev" style="width:78%"></div>
+          <div class="xp-bar-new" style="--prev-w:78%;--new-w:81.3%"></div>
+        </div>
+        <div class="xp-next-level"><em>560 XP</em> para o Nível 24</div>
+      </div>
+
+      <div class="attr-bump">
+        <div class="attr-chip">
+          <div class="attr-chip-icon">⚔️</div>
+          <div class="attr-chip-name">Força</div>
+          <div class="attr-chip-delta d-pulse">▲ +3</div>
+        </div>
+        <div class="attr-chip">
+          <div class="attr-chip-icon">⚡</div>
+          <div class="attr-chip-name">Disciplina</div>
+          <div class="attr-chip-delta d-pulse">▲ +1</div>
+        </div>
+        <div class="attr-chip">
+          <div class="attr-chip-icon">🏋️</div>
+          <div class="attr-chip-name">Peito Vol.</div>
+          <div class="attr-chip-delta" style="color:var(--body);font-size:11px">Máx. 7 dias</div>
+        </div>
+      </div>
+
+      <div class="sep"></div>
+
+      <div class="coach-msg">
+        <div class="coach-av">🤖</div>
+        <div class="coach-bubble">
+          <span class="hi" style="color:var(--pulse)">102.5kg no supino.</span> Isso é sério. Você estava em 95kg há 6 semanas — <strong>+7.5kg em um ciclo e meio</strong>. Recuperação está te ajudando mais do que você imagina. Mantenha o padrão de sono.
+        </div>
+      </div>
+
+      <div class="badge-actions">
+        <button class="btn-share" onclick="share()">📤 Compartilhar</button>
+        <button class="btn-continue" style="background:var(--pulse);color:var(--ink);" onclick="dismiss()">Continuar treino →</button>
+      </div>
+    </div>
+
+    <!-- STREAK OVERLAY (hidden) -->
+    <div id="content-streak" style="display:none">
+      <div class="badge-top">
+        <div class="event-type-label" style="color:var(--ember)">Streak Desbloqueado</div>
+
+        <div class="badge-icon-wrap">
+          <div class="badge-ring-outer"></div>
+          <div class="badge-ring-inner"></div>
+          <div class="glow-dots" id="glowDots-streak"></div>
+          <div class="badge-icon-bg">🔥</div>
+        </div>
+
+        <div class="streak-number-big">20</div>
+        <div class="badge-headline" style="margin-top:4px">Dias consecutivos</div>
+        <div class="badge-sub">
+          Badge <strong>"20 dias de fogo"</strong> desbloqueado.<br>
+          Você está construindo uma identidade real.
+        </div>
+
+        <div class="xp-burst-wrap">
+          <div class="xp-burst" style="color:var(--ember)">+200</div>
+          <div class="xp-label-col">
+            <div class="xp-gained" style="color:var(--ember)">XP de Streak</div>
+            <div class="xp-total">Total: 2.540 XP</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="xp-bar-section">
+        <div class="xp-bar-meta">
+          <span class="xp-bar-lbl">Nível <strong>23</strong> — Gold</span>
+          <span class="xp-bar-lbl"><strong>2.540</strong> / 3.000 XP</span>
+        </div>
+        <div class="xp-bar-track">
+          <div class="xp-bar-prev" style="width:74%"></div>
+          <div class="xp-bar-new" style="--prev-w:74%;--new-w:84.7%;background:linear-gradient(90deg,rgba(255,92,0,.4),var(--ember));"></div>
+        </div>
+        <div class="xp-next-level"><em>460 XP</em> para o Nível 24</div>
+      </div>
+
+      <div class="attr-bump">
+        <div class="attr-chip">
+          <div class="attr-chip-icon">⚡</div>
+          <div class="attr-chip-name">Disciplina</div>
+          <div class="attr-chip-delta d-gold">▲ +5</div>
+        </div>
+        <div class="attr-chip">
+          <div class="attr-chip-icon">🔥</div>
+          <div class="attr-chip-name">Streak</div>
+          <div class="attr-chip-delta" style="color:var(--ember)">20 dias</div>
+        </div>
+        <div class="attr-chip">
+          <div class="attr-chip-icon">🎯</div>
+          <div class="attr-chip-name">Próximo</div>
+          <div class="attr-chip-delta" style="color:var(--soft);font-size:10px">30 dias</div>
+        </div>
+      </div>
+
+      <div class="sep"></div>
+
+      <div class="coach-msg">
+        <div class="coach-av">🤖</div>
+        <div class="coach-bubble">
+          <span class="hi" style="color:var(--ember)">20 dias.</span> Pesquisas mostram que hábitos se formam entre 18 e 66 dias. Você passou do ponto de inflexão — <strong>agora fica mais fácil continuar do que parar.</strong> 10 dias para o próximo marco.
+        </div>
+      </div>
+
+      <div class="badge-actions">
+        <button class="btn-share" onclick="share()">📤 Compartilhar</button>
+        <button class="btn-continue" style="background:var(--ember);color:var(--head);" onclick="dismiss()">Continuar →</button>
+      </div>
+    </div>
+
+    <!-- LEVEL UP OVERLAY (hidden) -->
+    <div id="content-level" style="display:none">
+      <div class="badge-top">
+        <div class="event-type-label" style="color:var(--electric)">Subiu de Nível</div>
+
+        <div class="badge-icon-wrap">
+          <div class="badge-ring-outer"></div>
+          <div class="badge-ring-inner"></div>
+          <div class="glow-dots" id="glowDots-level"></div>
+          <div class="badge-icon-bg">⚡</div>
+        </div>
+
+        <div class="badge-headline">Nível 24!</div>
+        <div class="badge-sub">
+          Você chegou ao <strong>Nível 24 — Gold</strong>.<br>
+          Cada atributo cresce com sua consistência.
+        </div>
+      </div>
+
+      <div class="level-up-reveal">
+        <div style="display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:8px">
+          <div class="level-badge prev-level">Lv.23</div>
+          <div class="arrow-lvl">→</div>
+          <div class="level-badge new-level">Lv.24 ⚡</div>
+        </div>
+        <div class="unlocked-note">Nova feature desbloqueada: <em>Plano de Treino IA Semanal</em></div>
+      </div>
+
+      <div class="xp-bar-section" style="padding-top:0">
+        <div class="xp-bar-meta">
+          <span class="xp-bar-lbl">Nível <strong>24</strong></span>
+          <span class="xp-bar-lbl"><strong>0</strong> / 3.500 XP</span>
+        </div>
+        <div class="xp-bar-track">
+          <div class="xp-bar-new" style="--prev-w:0%;--new-w:0%;background:linear-gradient(90deg,rgba(0,204,255,.4),var(--electric));"></div>
+        </div>
+        <div class="xp-next-level">Próximo: <em>Nível 25 — Platinum</em></div>
+      </div>
+
+      <div class="attr-bump">
+        <div class="attr-chip">
+          <div class="attr-chip-icon">⚔️</div>
+          <div class="attr-chip-name">Força</div>
+          <div class="attr-chip-delta d-electric">+5 cap</div>
+        </div>
+        <div class="attr-chip">
+          <div class="attr-chip-icon">🥗</div>
+          <div class="attr-chip-name">Nutrição</div>
+          <div class="attr-chip-delta d-electric">+5 cap</div>
+        </div>
+        <div class="attr-chip">
+          <div class="attr-chip-icon">⚡</div>
+          <div class="attr-chip-name">Xp Bonus</div>
+          <div class="attr-chip-delta d-electric">+5%</div>
+        </div>
+      </div>
+
+      <div class="sep"></div>
+
+      <div class="coach-msg">
+        <div class="coach-av">🤖</div>
+        <div class="coach-bubble">
+          <span class="hi" style="color:var(--electric)">Nível 24.</span> Seus atributos máximos aumentaram. O <strong>Plano de Treino IA Semanal</strong> agora está disponível na sua aba de Coach — gero um para as próximas 4 semanas baseado no seu histórico real.
+        </div>
+      </div>
+
+      <div class="badge-actions">
+        <button class="btn-share" onclick="share()">📤 Compartilhar</button>
+        <button class="btn-continue" style="background:var(--electric);color:var(--ink);" onclick="dismiss()">Ver novidades →</button>
+      </div>
+    </div>
+
+    <!-- BADGE UNLOCK OVERLAY (hidden) -->
+    <div id="content-badge" style="display:none">
+      <div class="badge-top">
+        <div class="event-type-label" style="color:var(--candy)">Badge Desbloqueado</div>
+
+        <div class="badge-icon-wrap">
+          <div class="badge-ring-outer"></div>
+          <div class="badge-ring-inner"></div>
+          <div class="glow-dots" id="glowDots-badge"></div>
+          <div class="badge-icon-bg">💯</div>
+        </div>
+
+        <div class="badge-headline">100 Treinos!</div>
+        <div class="badge-sub">
+          Badge exclusivo <strong>"Centurião"</strong> desbloqueado.<br>
+          Menos de 8% dos usuários chegam aqui.
+        </div>
+
+        <div class="xp-burst-wrap">
+          <div class="xp-burst" style="color:var(--candy)">+500</div>
+          <div class="xp-label-col">
+            <div class="xp-gained" style="color:var(--candy)">XP de Badge</div>
+            <div class="xp-total">Total: 2.840 XP</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="xp-bar-section">
+        <div class="xp-bar-meta">
+          <span class="xp-bar-lbl">Nível <strong>23</strong> — Gold</span>
+          <span class="xp-bar-lbl"><strong>2.840</strong> / 3.000 XP</span>
+        </div>
+        <div class="xp-bar-track">
+          <div class="xp-bar-prev" style="width:64%"></div>
+          <div class="xp-bar-new" style="--prev-w:64%;--new-w:94.7%;background:linear-gradient(90deg,rgba(255,60,172,.4),var(--candy));"></div>
+        </div>
+        <div class="xp-next-level"><em>160 XP</em> para Nível 24 — quase lá!</div>
+      </div>
+
+      <div class="attr-bump">
+        <div class="attr-chip">
+          <div class="attr-chip-icon">💯</div>
+          <div class="attr-chip-name">Badge</div>
+          <div class="attr-chip-delta" style="color:var(--candy)">Centurião</div>
+        </div>
+        <div class="attr-chip">
+          <div class="attr-chip-icon">⚡</div>
+          <div class="attr-chip-name">Disciplina</div>
+          <div class="attr-chip-delta d-gold">▲ +8</div>
+        </div>
+        <div class="attr-chip">
+          <div class="attr-chip-icon">🏆</div>
+          <div class="attr-chip-name">Top</div>
+          <div class="attr-chip-delta" style="color:var(--candy);font-size:10px">Top 8%</div>
+        </div>
+      </div>
+
+      <div class="sep"></div>
+
+      <div class="coach-msg">
+        <div class="coach-av">🤖</div>
+        <div class="coach-bubble">
+          <span class="hi" style="color:var(--candy)">100 treinos registrados.</span> Você está no top 8% dos usuários do APEX. Isso não é motivação — é <strong>evidência de quem você é agora.</strong> Próximo marco: 150 treinos.
+        </div>
+      </div>
+
+      <div class="badge-actions">
+        <button class="btn-share" onclick="share()">📤 Compartilhar</button>
+        <button class="btn-continue" style="background:var(--candy);color:var(--head);" onclick="dismiss()">Continuar →</button>
+      </div>
+    </div>
+
+    <!-- PHOTO OVERLAY (hidden) -->
+    <div id="content-photo" style="display:none">
+      <div class="badge-top">
+        <div class="event-type-label" style="color:var(--gold)">Progresso Visual</div>
+
+        <div class="badge-icon-wrap">
+          <div class="badge-ring-outer"></div>
+          <div class="badge-ring-inner"></div>
+          <div class="glow-dots" id="glowDots-photo"></div>
+          <div class="badge-icon-bg">📸</div>
+        </div>
+
+        <div class="badge-headline">Foto Registrada!</div>
+        <div class="badge-sub">
+          <strong>Maio 2025</strong> · Check-in fotográfico mensal.<br>
+          IA detectou mudanças desde a última foto.
+        </div>
+
+        <div class="xp-burst-wrap">
+          <div class="xp-burst" style="color:var(--gold)">+300</div>
+          <div class="xp-label-col">
+            <div class="xp-gained" style="color:var(--gold)">XP de Foto</div>
+            <div class="xp-total">Total: 2.640 XP</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="xp-bar-section">
+        <div class="xp-bar-meta">
+          <span class="xp-bar-lbl">Nível <strong>23</strong> — Gold</span>
+          <span class="xp-bar-lbl"><strong>2.640</strong> / 3.000 XP</span>
+        </div>
+        <div class="xp-bar-track">
+          <div class="xp-bar-prev" style="width:78%"></div>
+          <div class="xp-bar-new" style="--prev-w:78%;--new-w:88%;background:linear-gradient(90deg,rgba(255,193,7,.4),var(--gold));"></div>
+        </div>
+        <div class="xp-next-level"><em>360 XP</em> para o Nível 24</div>
+      </div>
+
+      <div class="attr-bump">
+        <div class="attr-chip">
+          <div class="attr-chip-icon">🔥</div>
+          <div class="attr-chip-name">BF%</div>
+          <div class="attr-chip-delta d-pulse">▼ −1.1%</div>
+        </div>
+        <div class="attr-chip">
+          <div class="attr-chip-icon">💪</div>
+          <div class="attr-chip-name">Massa</div>
+          <div class="attr-chip-delta d-pulse">▲ +0.4kg</div>
+        </div>
+        <div class="attr-chip">
+          <div class="attr-chip-icon">📊</div>
+          <div class="attr-chip-name">Objetivo</div>
+          <div class="attr-chip-delta d-gold">63%</div>
+        </div>
+      </div>
+
+      <div class="sep"></div>
+
+      <div class="coach-msg">
+        <div class="coach-av">🤖</div>
+        <div class="coach-bubble">
+          A IA comparou com a foto de abril. <span class="hi" style="color:var(--gold)">BF caiu 1.1% e massa magra subiu 0.4kg</span> — recomposição real acontecendo. <strong>Você está no caminho certo.</strong> Próxima foto: 21 de junho.
+        </div>
+      </div>
+
+      <div class="badge-actions">
+        <button class="btn-share" onclick="share()">📤 Compartilhar</button>
+        <button class="btn-continue" style="background:var(--gold);color:var(--ink);" onclick="dismiss()">Ver perfil →</button>
+      </div>
+    </div>
+
+  </div><!-- /badge-card -->
+</div><!-- /overlay-dim -->
+
+<!-- DEMO CONTROLS -->
+<div class="demo-controls">
+  <span class="demo-label">// Tipo:</span>
+  <button class="demo-btn active-pr" id="btn-pr" onclick="showType('pr')">🏆 PR</button>
+  <button class="demo-btn" id="btn-streak" onclick="showType('streak')">🔥 Streak</button>
+  <button class="demo-btn" id="btn-level" onclick="showType('level')">⚡ Nível</button>
+  <button class="demo-btn" id="btn-badge" onclick="showType('badge')">💯 Badge</button>
+  <button class="demo-btn" id="btn-photo" onclick="showType('photo')">📸 Foto</button>
+</div>
+
+<script>
+const types = ['pr','streak','level','badge','photo'];
+const colors = {
+  pr:'rgba(180,255,0,.7)',
+  streak:'rgba(255,92,0,.7)',
+  level:'rgba(0,204,255,.7)',
+  badge:'rgba(255,60,172,.7)',
+  photo:'rgba(255,193,7,.7)',
+};
+const sizes = {pr:8,streak:10,level:7,badge:10,photo:8};
+
+let currentType = 'pr';
+
+function showType(type) {
+  currentType = type;
+
+  // Update card class
+  const card = document.getElementById('badgeCard');
+  card.className = `badge-card type-${type}`;
+
+  // Show/hide content
+  types.forEach(t => {
+    document.getElementById(`content-${t}`).style.display = t === type ? 'block' : 'none';
+  });
+
+  // Update demo buttons
+  types.forEach(t => {
+    const btn = document.getElementById(`btn-${t}`);
+    btn.className = `demo-btn${t === type ? ` active-${t}` : ''}`;
+  });
+
+  // Trigger animation
+  card.style.animation = 'none';
+  requestAnimationFrame(() => {
+    card.style.animation = 'cardReveal .4s cubic-bezier(.22,1,.36,1) both';
+  });
+
+  // Spawn particles
+  spawnParticles(type);
+
+  // Build glow dots
+  buildGlowDots(type);
+}
+
+function buildGlowDots(type) {
+  const container = document.getElementById(`glowDots-${type}`);
+  if (!container) return;
+  container.innerHTML = '';
+  const color = colors[type];
+  const count = 8;
+  for (let i = 0; i < count; i++) {
+    const angle = (i / count) * 360;
+    const rad = angle * Math.PI / 180;
+    const r = 52;
+    const x = 60 + r * Math.cos(rad) - 3;
+    const y = 60 + r * Math.sin(rad) - 3;
+    const dot = document.createElement('div');
+    dot.className = 'glow-dot';
+    dot.style.cssText = `
+      top:${y}px;left:${x}px;
+      transform:translate(-50%,-50%);
+      background:${color};
+      box-shadow:0 0 6px ${color};
+      opacity:${0.4 + (i % 3) * 0.2};
+      width:${4 + (i % 3) * 2}px;
+      height:${4 + (i % 3) * 2}px;
+    `;
+    container.appendChild(dot);
+  }
+}
+
+function spawnParticles(type) {
+  const canvas = document.getElementById('particlesCanvas');
+  const color = colors[type];
+  const count = 28;
+  const cx = window.innerWidth / 2;
+  const cy = window.innerHeight / 2 - 60;
+
+  for (let i = 0; i < count; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    const angle = (Math.random() * 360) * Math.PI / 180;
+    const dist = 80 + Math.random() * 200;
+    const tx = Math.cos(angle) * dist;
+    const ty = -(60 + Math.random() * 200);
+    const size = 4 + Math.random() * 8;
+    const dur = 0.8 + Math.random() * 0.8;
+    const delay = Math.random() * 0.3;
+    p.style.cssText = `
+      left:${cx}px;top:${cy}px;
+      width:${size}px;height:${size}px;
+      background:${color};
+      box-shadow:0 0 ${size*2}px ${color};
+      --tx:${tx}px;--ty:${ty}px;
+      --dur:${dur}s;
+      --rot:${Math.random()*360}deg;
+      animation-delay:${delay}s;
+      border-radius:${Math.random() > .5 ? '50%' : '2px'};
+    `;
+    canvas.appendChild(p);
+    setTimeout(() => p.remove(), (dur + delay + .2) * 1000);
+  }
+}
+
+function share() {
+  alert('📤 Em produção: abre share sheet nativa do sistema\n\nCompartilha screenshot do overlay no Instagram/WhatsApp.\n\nCada compartilhamento = anúncio orgânico gratuito.');
+}
+
+function dismiss() {
+  const card = document.getElementById('badgeCard');
+  card.style.animation = 'none';
+  requestAnimationFrame(() => {
+    card.style.animation = 'cardReveal .3s cubic-bezier(.22,1,.36,1) both reverse';
+  });
+  setTimeout(() => {
+    // Em produção: fecha overlay e volta ao app
+    alert('✅ Fechando overlay — voltando ao app.\n\nEm produção: XP já foi salvo no Supabase e barra atualizada em tempo real.');
+    showType(currentType); // demo: reset
+  }, 300);
+}
+
+// Init
+buildGlowDots('pr');
+spawnParticles('pr');
+</script>
+
+</body>
+</html>
